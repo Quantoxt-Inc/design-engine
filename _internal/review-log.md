@@ -20,6 +20,22 @@ Overseer findings, newest at the top. Builder: before each phase, mark every ope
 
 ---
 
+## 2026-11-18 · recheck of O1, F1–F9 · verdict: pass (all fixes verified in the plan files; `main` pushed, in sync with origin; no secrets or `/home` paths tracked)
+
+New, because the repo was **public** (made **private** 2026-11-18 on owner request; F10 and F11 still apply if it goes public again):
+
+**F10 · deferred (repo private) ·** No `LICENSE`. A public repo without one is "all rights reserved", and the README calls it an
+"Internal tool". Owner picks a licence (or states none on purpose); README says the code is public and `out/` contents are not.
+
+**F11 · phase 0 · open.** `out/` holds other sites' fonts and images; on a public repo one bad commit publishes them. Add a CI
+step that fails if any tracked path is under `out/` or is a font file (`*.woff2`, `*.woff`, `*.ttf`, `*.otf`) outside `fixtures/`.
+
+**F12 · phase 6 · open.** The vendored Lenis copy in `fixtures/smooth-scroll.html` must keep its MIT licence header/notice.
+
+**F13 · trivial · open.** Phase 0 row in `06-build-plan.md` lists `lib/browser.mjs` twice; merge the two descriptions.
+
+---
+
 ## 2026-11-18 · pre-phase-0 plan review · verdict: n/a (nothing built yet)
 
 Plans read in full; referenced motion studio files checked (`lib/motion.js` `spring(t, k=170, d=26)` and `PRESETS` match

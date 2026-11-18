@@ -47,6 +47,7 @@ So motion is measured from the browser's animation data, never guessed from scre
 | `04-graphics-assets.md` | SVG, images, gradients, textures, fonts, canvas/WebGL, Lottie/Rive |
 | `05-output-and-skill.md` | Output files, the agent pass, the validator, the skill wrapper |
 | `06-build-plan.md` | Phases, progress table, test sites, done criteria |
+| `07-studio.md` | Local UI (owner decision 2026-11-18): previews captures, runs the engine; grows with each phase |
 
 ## Related projects (read, don't edit from here)
 

@@ -91,6 +91,9 @@ in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js`
 
 (none open)
 
+- **O3 · decided 2026-11-18 by owner:** phase 0 fixes (F14–F23, `3d301e4`, CI green) accepted on the builder's own test evidence, without an overseer re-run. Proceed to S0.
+- **O2 · decided 2026-11-18 by owner: local studio UI.** Plan in `_internal/07-studio.md`; new phase S0 after phase 0 passes review; every later phase ships its studio view. Two open sub-questions listed at the end of `07-studio.md` (defaults proposed there).
+
 ## Resolved owner decisions
 
 - **O1 · resolved 2026-11-18: proposal accepted as written.** Added to `01-architecture.md` ("Being a decent visitor", "Two browser

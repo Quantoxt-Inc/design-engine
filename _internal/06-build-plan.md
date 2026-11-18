@@ -40,6 +40,7 @@ spring k ± 5%, d ± 10%.
 | # | Phase | Done when |
 |---|---|---|
 | 0 | **Scaffold** (repo: private `github.com/quantoxt/design-engine`, already created): `package.json` (`playwright-core` pinned exactly), `cli.mjs`, `lib/browser.mjs` (both browser kinds and enable-before-navigation; browser resolution order, CDP session, instruments injection, settle, overlays, stitched screenshots), `scripts/setup.mjs`, `doctor`, `.gitignore`, GitHub Actions CI, README for strangers | `capture <url>` opens each test site and writes a stitched full-page screenshot and a stub report; `tall.html` stitches correctly; the t=0 animation and second-origin stylesheet test passes; CI passes on a clean Ubuntu runner (proves no dependency on the owner's machine) |
+| S0 | **Studio shell** (`07-studio.md`): server, captures list, live run progress, site overview (screenshots + report) | A capture is started from the UI, its progress streams, its screenshots and report display for all 3 sites; path-traversal test passes |
 | 1 | **Static tokens**: snapshot at 3 widths, vars, colour, type, spacing, shape, breakpoints, dark mode | Fixture tokens returned exactly; on the 3 sites the top colours and type groups match what a human sees |
 | 2 | **States + components** | Fixture hover state captured; buttons/cards/nav clustered on all 3 sites with crops |
 | 3 | **Graphics + assets**: SVG, images, gradients, textures, fonts | Assets saved with source URLs; icon set guessed on dusk.bot; gradient stacks parsed |
@@ -56,6 +57,7 @@ spring k ± 5%, d ± 10%.
 | Phase | State | Notes |
 |---|---|---|
 | 0 | fixed, awaiting re-review (builder 2026-11-18) | F14–F23 fixed, pushed, CI green. `npm test` 6/6 (resolve order, t=0 anim + cross-origin sheet, stitch unit, tall + header-pixel check, overlay-only-banner, frames beginFrame). Manual `capture`: dusk.bot 1440x11700 settled, treg.to 1440x7200 settled (catalog drum renders), omniroute 1440x25200 settled; screenshots viewed, all complete. Reports: stages/timings/budgets recorded; sheets dusk 14/14/0, treg 7/7/0, omni 7/7/0. |
+| S0 | not started | |
 | 1 | not started | |
 | 2 | not started | |
 | 3 | not started | |
@@ -66,6 +68,8 @@ spring k ± 5%, d ± 10%.
 | 8 | not started | |
 | 9 | not started | |
 | 10 | not started | |
+
+**Studio rule (from S0 on):** every phase also ships its studio view (`07-studio.md` table) for all 3 sites; it is part of that phase's "Done when".
 
 ## Rules for agents working on this
 

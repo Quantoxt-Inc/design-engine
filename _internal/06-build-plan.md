@@ -57,9 +57,8 @@ spring k ± 5%, d ± 10%.
 | Phase | State | Notes |
 |---|---|---|
 | 0 | done (owner decision O3, 2026-11-18) | Accepted on builder's evidence without overseer re-run. See S0 row for the current state. |
-| S0 | fixed, awaiting re-review (builder 2026-11-18) | Studio shell built: `studio.mjs` (127.0.0.1 only, own-Host guard, PUBLIC whitelist, path-safe evidence serving with CSP sandbox + nosniff), `#/` `#/run/:site` `#/site/:site` views, capture runs the same `runCapture()` as the CLI with live SSE stage progress + cancel. `npm test` 11/11 (incl. traversal/CSP/rebinding route tests on `test/fixtures/out-sample/`). E2E: POST capture of a fixture from the UI API → done, all stages ok, overview + PNG served. |
-| S0 | not started | |
-| 1 | not started | |
+| S0 | done (builder 2026-11-19, overseer accepted S0 shell 2026-11-18) | Overview verified for all 3 sites via `/api/sites/:site` (settled, ok, evidence PNGs served) and screenshots viewed: dusk.bot 1440x11700, treg.to 1440x7200, omniroute 1440x25200 complete. |
+| 1 | fixed, awaiting re-review (builder 2026-11-19) | Static tokens: `lib/tokens/` (snapshot table, parse, OKLab ΔE/100, vars with chain+via, colors, type, space/shape/breakpoints/containers/effects, index) wired as `tokens` stage writing `tokens.json`. Fixtures `tokens.html`/`dark.html` match exactly (colors hex/areas, vars incl. chains, 5-step scale + clamp fit a=0.025/b=8, radii, shadow stack, breakpoints by rule count, contrast, dark var-pairs). `npm test` 15/15. All 3 sites captured with tokens (dusk 62c/94t, treg 51c/64t, omni 40c/141t): top colors match the sites (dusk white/playful blue, treg off-white/black, omni warm paper/ink); no site has a dark variant (forced-dark flip test). Studio colors/type/layout views show this data for all 3 sites. |
 | 2 | not started | |
 | 3 | not started | |
 | 4 | not started | |

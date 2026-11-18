@@ -37,6 +37,11 @@ test('studio routes serve the sample capture and block traversal', async (t) => 
   assert.ok(ov.reportMd.includes('# Capture report'));
   assert.equal(ov.evidence.length, 2);
 
+  // Phase-1 tokens ride the same path-safe file endpoint the views use.
+  const tokens = await (await fetch(`${base}/api/sites/sample.test/file?path=${encodeURIComponent('tokens.json')}`)).json();
+  assert.equal(tokens.colors[0].hex, '#0b0b0f');
+  assert.equal(tokens.colors[0].var, '--bg');
+
   const png = await fetch(`${base}/api/sites/sample.test/file?path=${encodeURIComponent('evidence/page-1440.png')}`);
   assert.equal(png.status, 200);
   assert.equal(png.headers.get('content-type'), 'image/png');

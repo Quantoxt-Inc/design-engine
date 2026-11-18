@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>dark fixture</title>
+<style>
+  :root { --bg: #0b0b0f; --ink: #0b0b0f; --accent: #ff5c00; }
+  html, body { margin: 0; }
+  body { font-family: "General Sans", sans-serif; background: #ffffff; color: var(--ink); }
+  header { background: var(--bg); height: 100px; }
+  .box { background: var(--accent); width: 200px; height: 200px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1a1a1e; --ink: #f5f5f4; }
+    body { background: #1a1a1e; }
+  }
+  .dark { --bg: #1a1a1e; --ink: #f5f5f4; background: #1a1a1e; }
+  .dark body { background: #1a1a1e; }
+</style></head>
+<body>
+<header></header>
+<p class="s1">Darkmode</p>
+<div class="box"></div>
+</body></html>

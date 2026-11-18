@@ -124,9 +124,12 @@ async function viewSite(site) {
   catch (e) { app.innerHTML = `<p class="bad">${esc(e.message)}</p><p><a href="#/">back</a></p>`; return; }
   const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
   const defaultShot = shots.find((f) => f.path.includes('page-1440')) || shots[0];
+  let tokens = null;
+  try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
+  const tabs = tokens && tokens.colors ? ' | <a href="#/site/' + esc(site) + '/colors">colors</a> | <a href="#/site/' + esc(site) + '/type">type</a> | <a href="#/site/' + esc(site) + '/layout">layout</a>' : '';
   app.innerHTML = `
     <h1>${esc(site)}</h1>
-    <p>${badges(ov)} <a href="#/run/${esc(site)}">re-capture</a></p>
+    <p>${badges(ov)} <a href="#/run/${esc(site)}">re-capture</a>${tabs}</p>
     <div class="tabs" role="tablist">
       ${shots.map((f, i) => `<button data-f="${esc(f.path)}" aria-selected="${f === defaultShot}">${esc(f.path.split('/').pop().replace('page-', '').replace('.png', ''))}</button>`).join('')}
     </div>
@@ -140,12 +143,71 @@ async function viewSite(site) {
   }));
 }
 
+async function viewTokens(site, which) {
+  let tokens;
+  try { tokens = await api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('tokens.json')}`); }
+  catch (e) { app.innerHTML = `<p class="bad">no tokens yet for ${esc(site)} (${esc(e.message)})</p><p><a href="#/site/${esc(site)}">back</a></p>`; return; }
+  const nav = `<p><a href="#/site/${esc(site)}">overview</a> | <a href="#/site/${esc(site)}/colors">colors</a> | <a href="#/site/${esc(site)}/type">type</a> | <a href="#/site/${esc(site)}/layout">layout</a></p>`;
+  if (which === 'colors') {
+    app.innerHTML = `<h1>${esc(site)} · colors</h1>${nav}
+      <div class="cards">${(tokens.colors || []).map((c) => `
+        <div class="card">
+          <div style="height:48px;border-radius:6px;background:${esc(c.hex)};border:1px solid #8884"></div>
+          <p><code>${esc(c.hex)}</code> ${c.var ? `<code>${esc(c.var)}</code>` : ''}</p>
+          <p><small>oklch ${c.oklch.map((n) => n.toFixed(3)).join(' / ')} · share ${(c.share * 100).toFixed(1)}% · ${c.count} sightings</small></p>
+          <p><small>uses: ${Object.entries(c.uses).map(([k, v]) => `${esc(k)} ${v}`).join(', ')}</small></p>
+          ${c.boxes?.length ? `<p><button data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 20)))}' data-site="${esc(site)}" class="hl">highlight on screenshot</button> <small>${c.boxCount} areas</small></p><div class="shotwrap hide"></div>` : ''}
+        </div>`).join('')}</div>
+      ${tokens.contrast?.length ? `<h2>Contrast pairs</h2><ul>${tokens.contrast.map((p) => `<li><code>${esc(p.fg)}</code> on <code>${esc(p.bg)}</code> — ${p.ratio}:1 ×${p.count}</li>`).join('')}</ul>` : ''}`;
+    document.querySelectorAll('button.hl').forEach((b) => b.addEventListener('click', () => {
+      const wrap = b.parentElement.nextElementSibling;
+      const boxes = JSON.parse(b.dataset.boxes);
+      wrap.classList.remove('hide');
+      wrap.innerHTML = `<div style="position:relative"><img class="shot" src="/api/sites/${encodeURIComponent(b.dataset.site)}/file?path=${encodeURIComponent('evidence/page-1440.png')}"><svg style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none">${boxes.map((bb) => `<rect x="${bb[0]}" y="${bb[1]}" width="${bb[2]}" height="${bb[3]}" fill="none" stroke="red" stroke-width="6"/>`).join('')}</svg></div>`;
+      const img = wrap.querySelector('img'), svg = wrap.querySelector('svg');
+      img.addEventListener('load', () => svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`));
+    }));
+    return;
+  }
+  if (which === 'type') {
+    app.innerHTML = `<h1>${esc(site)} · type</h1>${nav}
+      <p>Scale: ${(tokens.type_scale?.steps || []).join(' / ')}${tokens.type_scale?.ratio ? ` (ratio ${tokens.type_scale.ratio})` : ' (no even ratio)'}</p>
+      ${(tokens.type || []).map((g) => `
+        <div class="card" style="margin-bottom:12px">
+          <p style="font-family:${esc(g.family.join(', '))};font-size:${Math.min(g.size[0], 48)}px;font-weight:${g.weight}">${esc(g.family[0])} ${g.size[0]}px / ${g.weight}</p>
+          <p><small>sizes 1440/768/375: ${g.size.join(' / ')} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · roles: ${g.roles.map(esc).join(', ')}` : ''}</small></p>
+        </div>`).join('')}
+      ${tokens.fluid?.length ? `<h2>Fluid fits</h2><ul>${tokens.fluid.map((f) => `<li>${esc(f.text)}: size = ${f.fit.a}·vw + ${f.fit.b} (err ${f.fit.err}px)</li>`).join('')}</ul>` : ''}`;
+    return;
+  }
+  // layout
+  const s = tokens.space || {};
+  app.innerHTML = `<h1>${esc(site)} · layout</h1>${nav}
+    <h2>Spacing (base unit ${s.base ?? '?'})</h2>
+    <p><small>steps: ${(s.steps || []).join(', ')}</small></p>
+    <h2>Radii</h2>
+    <p>${(tokens.radii || []).map((r) => `<span class="badge" title="${r.n} corners">${r.v}px</span>`).join('')}</p>
+    <h2>Shadows</h2>
+    ${(tokens.shadows || []).map((sh) => `<div class="card" style="margin-bottom:12px"><div style="width:120px;height:60px;background:#fff;box-shadow:${sh.layers.map((l) => `${l.inset ? 'inset ' : ''}${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${l.colour}`).join(', ')}"></div><p><small>×${sh.count} · ${esc(sh.where)}</small></p></div>`).join('')}
+    <h2>Borders</h2><p>${(tokens.borders || []).map((b) => `<span class="badge">${esc(b.v)} ×${b.n}</span>`).join('')}</p>
+    <h2>Breakpoints</h2><p>${(tokens.breakpoints || []).map((b) => `<span class="badge">${b.px}px (${b.rules} rules)</span>`).join('')}</p>
+    <h2>Containers</h2><p>${(s.containers || []).map((c) => `<span class="badge">max-width ${c.px}px ×${c.n}</span>`).join('') || '<small>none ≥640px</small>'}</p>
+    <h2>Gutters</h2><p><small>body padding per width: ${[1440, 768, 375].map((w) => `${w}: ${s.gutters?.[w] ?? '?'}`).join(' · ')}</small></p>
+    <h2>Effects</h2>
+    <p><small>opacity&lt;1: ${(tokens.effects?.opacity || []).map((o) => `${o.v} ×${o.n}`).join(', ') || '—'}</small></p>
+    <p><small>backdrop-filter: ${(tokens.effects?.backdropFilter || []).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>
+    <p><small>blend: ${(tokens.effects?.blendModes || []).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>
+    <p><small>z-index: ${(tokens.effects?.zIndex || []).slice(0, 12).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>`;
+}
+
 function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) return viewRun(decodeURIComponent(run[1]));
+  if (sub) return viewTokens(decodeURIComponent(sub[1]), sub[2]);
   if (site) return viewSite(decodeURIComponent(site[1]));
   return viewHome();
 }

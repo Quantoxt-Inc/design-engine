@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>tokens fixture</title>
+<style>
+  :root {
+    --bg: #0b0b0f;
+    --surface: var(--bg);
+    --accent: #ff5c00;
+    --gap: 8px;
+    --chain-a: var(--chain-b);
+    --chain-b: var(--accent);
+    --unused: #00ff00;
+  }
+  html, body { margin: 0; }
+  body { font-family: "General Sans", sans-serif; }
+  header { background: var(--surface); height: 100px; }
+  .hero { background: #ffffff; height: 500px; padding: 32px; }
+  .accent-box { background: var(--accent); width: 200px; height: 200px; border-radius: 999px; }
+  .card {
+    background: #ffffff; border-radius: 8px; padding: 24px; margin: 16px;
+    box-shadow: 0 8px 24px rgba(11, 11, 15, 0.18), 0 2px 6px rgba(11, 11, 15, 0.12);
+    border: 1px solid #e5e5e5;
+  }
+  .r4 { border-radius: 4px; }
+  .r8box { border-radius: 8px; width: 50px; height: 50px; background: #ffffff; }
+  .gap-row { display: flex; gap: 16px; margin: 8px; padding: 8px; }
+  h1 { font-size: 64px; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; color: #0b0b0f; margin: 0; }
+  .s2 { font-size: 48px; font-weight: 600; color: #0b0b0f; margin: 0; }
+  .s3 { font-size: 32px; font-weight: 600; color: #0b0b0f; margin: 0; }
+  .s4 { font-size: 24px; font-weight: 400; color: #0b0b0f; margin: 0; }
+  .s5 { font-size: 16px; font-weight: 400; color: #0b0b0f; margin: 0; }
+  h2.fluid { font-size: clamp(16px, 8px + 2.5vw, 64px); color: #0b0b0f; margin: 0; }
+  .hidden { display: none; background: #123456; color: #654321; }
+  @media (max-width: 1024px) { .hero { padding: 24px; } .card { margin: 12px; } }
+  @media (max-width: 768px) { .hero { padding: 16px; } .card { margin: 8px; } .gap-row { gap: 8px; } }
+  @media (max-width: 375px) { .hero { padding: 8px; } }
+</style></head>
+<body>
+<header></header>
+<div class="hero">
+  <h1>Display</h1>
+  <p class="s2">Second</p>
+  <p class="s3">Third</p>
+  <p class="s4">Fourth</p>
+  <p class="s5">Fifth</p>
+  <h2 class="fluid">Fluid</h2>
+  <div class="accent-box"></div>
+  <div class="card r4"><div class="gap-row"><span>A</span><span>B</span></div></div>
+  <div class="r8box"></div>
+</div>
+<div class="hidden">Invisible</div>
+</body></html>

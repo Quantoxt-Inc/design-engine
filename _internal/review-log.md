@@ -89,7 +89,7 @@ in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js`
 
 ## Needs owner decision
 
-(none open)
+- **Q1 · phase 1 · open (builder 2026-11-19): keep 3 widths (1440/768/375), no 1920.** Measured data: max `@media` width across the 3 test sites is 1250px (omniroute; dusk 1000, treg 1200), max container 1400px (treg), all type-size changes happen between 1440↔768↔375 (fluid fits captured). No layout change observed or measurable above 1440 on these sites, so a 1920 snapshot would duplicate 1440. Proposal: stay at 3 widths; revisit if a future site shows a breakpoint or container above 1440.
 
 - **O3 · decided 2026-11-18 by owner:** phase 0 fixes (F14–F23, `3d301e4`, CI green) accepted on the builder's own test evidence, without an overseer re-run. Proceed to S0.
 - **O2 · decided 2026-11-18 by owner: local studio UI.** Plan in `_internal/07-studio.md`; new phase S0 after phase 0 passes review; every later phase ships its studio view. Two open sub-questions listed at the end of `07-studio.md` (defaults proposed there).

@@ -20,3 +20,4 @@ pre.report { white-space: pre-wrap; background: #8881; padding: 12px; border-rad
 ul.stages { list-style: none; padding: 0; }
 ul.stages li { padding: 4px 0; border-bottom: 1px dotted #8884; }
 .log { background: #111; color: #eee; padding: 12px; border-radius: 8px; max-height: 300px; overflow: auto; font-family: monospace; font-size: 13px; }
+.hide { display: none; }

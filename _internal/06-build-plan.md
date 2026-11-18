@@ -56,7 +56,8 @@ spring k ± 5%, d ± 10%.
 
 | Phase | State | Notes |
 |---|---|---|
-| 0 | fixed, awaiting re-review (builder 2026-11-18) | F14–F23 fixed, pushed, CI green. `npm test` 6/6 (resolve order, t=0 anim + cross-origin sheet, stitch unit, tall + header-pixel check, overlay-only-banner, frames beginFrame). Manual `capture`: dusk.bot 1440x11700 settled, treg.to 1440x7200 settled (catalog drum renders), omniroute 1440x25200 settled; screenshots viewed, all complete. Reports: stages/timings/budgets recorded; sheets dusk 14/14/0, treg 7/7/0, omni 7/7/0. |
+| 0 | done (owner decision O3, 2026-11-18) | Accepted on builder's evidence without overseer re-run. See S0 row for the current state. |
+| S0 | fixed, awaiting re-review (builder 2026-11-18) | Studio shell built: `studio.mjs` (127.0.0.1 only, own-Host guard, PUBLIC whitelist, path-safe evidence serving with CSP sandbox + nosniff), `#/` `#/run/:site` `#/site/:site` views, capture runs the same `runCapture()` as the CLI with live SSE stage progress + cancel. `npm test` 11/11 (incl. traversal/CSP/rebinding route tests on `test/fixtures/out-sample/`). E2E: POST capture of a fixture from the UI API → done, all stages ok, overview + PNG served. |
 | S0 | not started | |
 | 1 | not started | |
 | 2 | not started | |

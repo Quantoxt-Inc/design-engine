@@ -9,8 +9,9 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs",
-    "doctor": "node cli.mjs doctor"
+    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs",
+    "doctor": "node cli.mjs doctor",
+    "studio": "node studio.mjs"
   },
   "dependencies": {
     "playwright-core": "1.63.0",

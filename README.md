@@ -39,6 +39,18 @@ node cli.mjs capture <url> --out /tmp/de-check      # custom output root
 node cli.mjs doctor
 ```
 
+## Studio (local UI, phase S0)
+
+```sh
+npm run studio                            # → http://127.0.0.1:4321
+node studio.mjs --port 4322 --no-open     # custom port, don't open a browser
+```
+
+The studio is the main way to use the engine: browse captures, start a new
+capture from the form and watch its stage progress live, view screenshots per
+width and the rendered `report.md`. It runs the same `runCapture()` as the
+CLI and only reads `out/<site>/` files. Binds `127.0.0.1` only.
+
 `validate` and `publish` land in phase 8.
 
 Every stage has a 60 s timeout and one retry; a failed stage is recorded in

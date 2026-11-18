@@ -2,6 +2,85 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-18 · phase 0 fixes (builder, awaiting re-review)
+
+All F14–F23 addressed in code, pushed; CI green; all 3 sites captured and screenshots viewed.
+
+- **F14 · fixed.** `detectAndHideOverlays` now tags candidates with `data-de-overlay` in the same `evaluate` that finds them and hides by that attribute — no rebuilt selectors, so one fixed SVG can no longer hide every SVG, and Tailwind-class `querySelectorAll` throws are gone. Overlay rule: known consent/chat match, or fixed/sticky + >15% cover + z-index > 0 + controls or text + not `pointer-events:none`. Decorative backgrounds never match. Dead `addStyleTag` removed. New `fixtures/overlays.html` + `test/overlays.test.mjs` assert only the cookie banner hides; dusk.bot now reports `overlays hidden: 0` (was `1 (svg)`).
+- **F15 · fixed.** New `lib/stages.mjs` `runStage(name, fn, {timeoutMs, retries})`: per-stage timeout, one retry, recorded outcome; `report.md` is written in a `finally`, including when `open` fails. Root cause of the omniroute stall found: the old single-clip `captureBeyondViewport` screenshot. Replaced with scroll-to-each-tile viewport captures. Scroll/screenshot budgets scale with measured page size (defaults 60 s, caps 300 s, disclosed in `report.md` notes) because canvas-heavy pages cost ~7 s/tile (treg.to) and treg's wake-scroll needs ~80 s on its busy main thread. Cancel tokens stop timed-out attempts writing late files.
+- **F16 · fixed.** Commit pushed; first Actions run green (see below); all 3 sites captured, screenshots viewed: dusk.bot complete (1440x11700), treg.to complete incl. catalog drum (1440x7200), omniroute.online complete (1440x25200). Evidence in `/tmp/opencode/de3/` (kept out of git; `out/` stays untracked).
+- **F17 · fixed.** Stylesheet stage reads every collected stylesheet via `CSS.getStyleSheetText` (no `origin === 'regular'` skip); report shows seen/read/unreadable (dusk.bot 14/14/0, treg.to 7/7/0, omniroute 7/7/0).
+- **F18 · fixed.** `frames` no longer resolves a shell binary: without an env override it launches Playwright's default headless (the pinned revision's shell), so the revision always matches `playwright-core` and `PLAYWRIGHT_BROWSERS_PATH` is respected. `setup` always runs both installs idempotently with the correct `chromium-headless-shell` name. Verified: `frames` smoke test drives a real `beginFrame` on the pinned shell.
+- **F19 · fixed.** Launches use `chromiumSandbox: true`; only on a sandbox-looking launch failure do we retry once with `--no-sandbox`, recorded in `report.md` (`sandbox: DISABLED` + note). No run has needed the fallback so far.
+- **F20 · fixed.** Major >= 120 enforced at launch in `openPage` (throws before navigation); `doctor` keeps its warning for display.
+- **F21 · fixed.** README documents only what exists (`capture <url> [--out dir]`, `doctor`); `--widths`/`--stages` removed. Unknown flags are rejected with an error instead of ignored. 768/375 evidence shots remain (part of the planned 3-width snapshot) but are not flag-driven.
+- **F22 · fixed.** Tall test pixel-checks header colour at y=32 (dark) vs y=1000/20000 (light, not repeated). New overlay fixture test (F14) and `frames` smoke test (open + `beginFrame`, skips with a message when the shell is missing). `npm test`: 6/6 pass.
+- **F23 · fixed.** Restore-then-rehide no-op removed; sticky crop is a real file (`evidence/sticky-header.png`) shot once on its own; only viewport chrome (`fixed`, page-level `sticky`) is hidden per tile — sticky *content* wrappers (treg.to `div.wrap` drum) stay visible, which also cured the "treg blank below hero" symptom. 60000 px truncation is reported (`TRUNCATED at 60000px` + note) instead of silent. Unused settle locals removed; style-recorder ring buffer is the planned 200 k.
+
+## 2026-11-18 · phase 0 review · verdict: needs work
+
+Checked myself: `npm test` 4/4 pass (38 s); `doctor` OK; `frames` kind opens and `HeadlessExperimental.beginFrame` returns a
+screenshot (manual probe). Live `capture` on all 3 sites (one load each): dusk.bot OK (1440x11381, looks right);
+**treg.to blank below the hero; omniroute.online hung 7.5 min until killed.** CI has never run. F11, F13 verified fixed.
+
+**F14 · blocker · open · `lib/browser.mjs:223-265` overlay hider removes the design.** Proved with a probe page:
+(a) an element with no id and a non-string `className` (any SVG) gets selector = tag name, so one fixed decorative `<svg>`
+hid **every** SVG on the page (4/4 `display:none`); dusk.bot's report shows exactly this (`overlays hidden: 1 (svg)`).
+(b) any fixed/sticky element > 15% of the viewport counts as an overlay, including backgrounds and content wrappers:
+treg.to hid `.wrap` and its screenshot is empty below the hero while `report.md` says "All stages passed".
+(c) Tailwind class selectors (`.bg-[url(x)].fixed`) throw in `querySelectorAll`; the `catch {}` swallows it, the element stays
+visible but is reported hidden. Also line 252 `addStyleTag` with empty content is dead code.
+Fix: tag found elements in the same `evaluate` (`data-de-overlay`) and hide by that attribute, never by a rebuilt selector.
+Overlay = known consent/chat tool match, **or** fixed/sticky + > 15% cover + stacked above content (z-index > 0) + contains
+controls or text (button/a/input/dialog role) + not `pointer-events:none`. Backgrounds (z-index ≤ 0, no text, decorative)
+are never overlays. Add a phase-0 overlay fixture (fixed decorative SVG bg + fixed gradient bg + content wrapper + a
+cookie banner) whose test asserts only the banner is hidden.
+
+**F15 · blocker · open · `cli.mjs` no stage timeouts.** omniroute (24.5k px) sat at ~1% CPU inside `captureFullPage` for
+7.5 min. `01-architecture.md` requires per-stage timeout (60 s), one retry, failure in `report.md`, later stages continue.
+Also `openPage` failure exits 1 with no report. Fix: one `runStage(name, fn, { timeoutMs })` wrapper used by every stage;
+write `report.md` in a `finally`. Then find why the screenshot stalls on omniroute (likely `captureBeyondViewport: true` on a
+24.5k page with 334 live animations: try scrolling to each tile and capturing the viewport instead; this also avoids
+`100vh` elements resizing when the viewport is expanded).
+
+**F16 · blocker · open · "Done when" not met.** Commit `d5640b9` is not pushed (`main` ahead 1), so CI has never run and
+"passes on a clean Ubuntu runner" is unproven. Only dusk.bot was captured live; the criterion says each test site.
+Fix: push, get a green Actions run, capture all 3 sites and look at the screenshots, not just the report.
+
+**F17 · high · open · `cli.mjs:50` cross-origin sheet check is a no-op.** It skips `origin === 'regular'`, which is every
+author stylesheet, so nothing is read and the "unreadable" note can never fire. Fix: read every `regular` sheet with
+`CSS.getStyleSheetText`, record count read / failed in the report (phase 1 needs the text anyway).
+
+**F18 · high · open · headless-shell resolution is wrong and Linux-only (`lib/browser.mjs:57-85`, `scripts/setup.mjs:31-36`).**
+It takes the first `chromium_headless_shell-*` in `readdir` order: here revision 1234 (Chrome 151, from another Playwright)
+while `live` is 1243 (Chrome 153), see `doctor`. The cache path is hardcoded to `~/.cache/ms-playwright` (wrong on macOS
+and Windows, ignores `PLAYWRIGHT_BROWSERS_PATH`). `setup` skips installing Chromium if **any** `chromium-*` revision exists,
+so a stale revision blocks the right one. Fix: for `frames`, let Playwright pick its own headless shell
+(`chromium.launch({ headless: true })` without `executablePath` uses `chromium-headless-shell` of the pinned revision),
+unless an env override is set; in `setup` always run the install (it's idempotent). Check the CLI name is
+`chromium-headless-shell`, not `chrome-headless-shell`.
+
+**F19 · medium · open · `lib/browser.mjs:135-138` Chrome sandbox disabled.** Every launch passes `--no-sandbox`, and we load
+arbitrary third-party pages; a renderer exploit would run as the user. Fix: `chromiumSandbox: true`; only if launch fails
+(e.g. CI AppArmor), retry without and note it in `report.md`.
+
+**F20 · medium · open · browser major ≥ 120 is only checked in `doctor`**, not at launch as `01-architecture.md` says.
+
+**F21 · medium · open · README/CLI mismatch.** README documents `--widths`; `cli.mjs` ignores it. `--stages` is parsed and
+discarded (`void stagesArg`). 768/375 shots are viewport-only. Fix: drop undocumented-in-phase flags from README, and reject
+unknown flags with an error instead of ignoring them.
+
+**F22 · medium · open · tests weaker than their names.** `tall.test.mjs` "sticky header intact" asserts only height and
+tile count; nothing checks the header appears once (top) and not on later tiles. No overlay test (F14 would have failed),
+no `frames` smoke test. Fix: pixel-check header colour at y=0 vs y=1000/y=20000; add the F14 fixture test; add
+`openPage(…, {kind:'frames'})` + one `beginFrame` (skip with a message if the shell is missing).
+
+**F23 · low · open · dead code / silent limits.** `captureFullPage` lines 339-350 restore then immediately re-hide (no-op);
+fixed/sticky elements are never "screenshot once on their own" as planned; the 60,000 px cap truncates silently (say it
+in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js` 5,000 cap makes the planned 200k budget line dead.
+
+---
+
 ## 2026-11-18 · phase 0 builder note
 
 - F11 fixed: `.github/workflows/ci.yml` has a guard step that fails on any tracked `out/**` path or font file outside `fixtures/`. Verified locally: `git ls-files` shows neither.

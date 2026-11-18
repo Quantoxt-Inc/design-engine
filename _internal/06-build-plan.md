@@ -55,7 +55,7 @@ spring k ± 5%, d ± 10%.
 
 | Phase | State | Notes |
 |---|---|---|
-| 0 | done (2026-11-18) | Scaffold built. `npm test` 4/4 pass (resolve order, t=0 anim + cross-origin sheet, stitch unit, tall ~30k px). Manual `capture`: fixtures tall (1440x30264, settled) + dusk.bot (settled, 13 tiles, 348 anims, 14 sheets). CI config + F11 guard written; clean-runner proof pending first Actions run. |
+| 0 | fixed, awaiting re-review (builder 2026-11-18) | F14–F23 fixed, pushed, CI green. `npm test` 6/6 (resolve order, t=0 anim + cross-origin sheet, stitch unit, tall + header-pixel check, overlay-only-banner, frames beginFrame). Manual `capture`: dusk.bot 1440x11700 settled, treg.to 1440x7200 settled (catalog drum renders), omniroute 1440x25200 settled; screenshots viewed, all complete. Reports: stages/timings/budgets recorded; sheets dusk 14/14/0, treg 7/7/0, omni 7/7/0. |
 | 1 | not started | |
 | 2 | not started | |
 | 3 | not started | |

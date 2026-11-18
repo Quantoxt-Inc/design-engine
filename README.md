@@ -35,13 +35,17 @@ Uses an existing compatible browser when there is one; set `DESIGN_ENGINE_BROWSE
 
 ```sh
 node cli.mjs capture https://treg.to                 # → out/treg.to/
-node cli.mjs capture <url> --out out --widths 1440,768,375
+node cli.mjs capture <url> --out /tmp/de-check      # custom output root
 node cli.mjs doctor
 ```
 
 `validate` and `publish` land in phase 8.
 
-Exit codes: 0 when every stage passed, 2 when some stage failed (output still written).
+Every stage has a 60 s timeout and one retry; a failed stage is recorded in
+`report.md` and later stages still run. `report.md` is always written, even
+when `open` itself fails.
+
+Exit codes: 0 when every stage passed, 2 when some stage failed (output still written), 1 for usage errors.
 
 ## Notes
 

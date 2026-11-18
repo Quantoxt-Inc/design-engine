@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-// Cross-platform setup: installs Playwright browsers + headless shell, checks ffmpeg.
-// Never uses sudo; never assumes the motion studio or any machine-specific path.
+// Cross-platform setup: installs the pinned Playwright Chromium (+ headless
+// shell for deterministic capture), checks ffmpeg. Idempotent: always runs
+// the installs. Never uses sudo; never assumes machine-specific paths.
 import { execSync, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 
 function sh(cmd) {
   console.log(`$ ${cmd}`);
@@ -27,28 +25,16 @@ function ffmpegHint() {
   return 'install ffmpeg for your OS: https://ffmpeg.org/download.html';
 }
 
-function playwrightCacheHasChromium() {
-  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  try {
-    return fs.readdirSync(cache).some((e) => e.startsWith('chromium-'));
-  } catch { return false; }
-}
-
-const pwBin = (() => {
-  const local = path.join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'playwright-core.cmd' : 'playwright-core');
-  // playwright-core ships an install CLI via `npx playwright-core install`.
-  return fs.existsSync(local) ? 'npx playwright-core' : 'npx -y playwright-core@1.63.0';
-})();
+const pwBin = 'npx -y playwright-core@1.63.0';
 
 console.log(`node ${process.version} on ${process.platform}/${process.arch}`);
 
 try {
-  if (!playwrightCacheHasChromium()) {
-    sh(`${pwBin} install chromium`);
-  } else {
-    console.log('playwright chromium cache present, skipping full install');
-  }
-  sh(`${pwBin} install chrome-headless-shell`);
+  // Idempotent: re-running is a no-op when already installed.
+  // `chromium` includes the headless shell; the second line pins its name
+  // (chromium-headless-shell) so a stale install can't linger unnoticed.
+  sh(`${pwBin} install chromium`);
+  sh(`${pwBin} install chromium-headless-shell`);
 } catch (e) {
   console.error(`browser install failed: ${e.message}`);
   console.error('Set DESIGN_ENGINE_BROWSER to a Chromium/Chrome binary you already have, then re-run.');

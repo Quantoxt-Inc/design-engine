@@ -23,6 +23,19 @@ test('tall.html stitches to ~30k px with sticky header intact', async () => {
     assert.ok(shot.tiles >= 30, `expected many tiles, got ${shot.tiles}`);
     const png = PNG.sync.read(fs.readFileSync(outPath));
     assert.equal(png.height, shot.height);
+    // F22: sticky header appears once (top) and not on later tiles.
+    // Header bg #0b0b0f (11,11,15); blocks are light (#f2f2f2 / #e0e0e0).
+    const px = (x, y) => {
+      const i = (y * png.width + x) * 4;
+      return [png.data[i], png.data[i + 1], png.data[i + 2]];
+    };
+    const top = px(720, 32);
+    assert.deepEqual(top, [11, 11, 15], `header colour at top tile, got ${top}`);
+    for (const y of [1000, 20000]) {
+      const c = px(720, y);
+      const dark = c[0] < 40 && c[1] < 40 && c[2] < 40;
+      assert.ok(!dark, `sticky header repeated at y=${y}, got ${c}`);
+    }
   } finally {
     if (handle) await handle.close();
     await new Promise((r) => server.close(r));

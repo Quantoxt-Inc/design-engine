@@ -1,0 +1,82 @@
+# Build plan
+
+Work top to bottom. Each phase ends with its check passing on the fixtures, then on the three test sites.
+Update the Progress table when a phase is done (date + one line on what's verified and what isn't).
+
+## Test sites
+
+| Site | Why it's in the set | Known facts (probed 2026-11-18) |
+|---|---|---|
+| **dusk.bot** | Clean product site, playful details | 4 font families incl. Pixelify Sans and Geist Mono; 11 keyframes (marquee, float, drift); 99 SVGs; 68 images; no canvas; 10.5k px tall |
+| **omniroute.online** | Heavily animated | Next.js; Switzer; 66 keyframes, 334 live animations; 416 SVGs; 1 canvas; 24.5k px tall |
+| **treg.to** | Canvas motion + smooth scroll | Inter, DM Mono, Geist Pixel; 4 canvases (`hero-opening.js`); Lenis; 2 cross-origin stylesheets; 52 root vars |
+
+There is no getdesign.md analysis for these three, so ground truth is: the fixtures (exact), and a human comparing
+our DESIGN.md + a rebuilt sample page against the live site (scored 1–10, logged in `_internal/reviews.md`).
+
+## Fixtures (build in phase 0–1, extend per phase)
+
+Small local pages in `fixtures/`, served by the test runner over HTTP. Each has a `<name>.expected.json` with the exact
+answer. These are the only ground truth that's exact.
+
+| Fixture | Contains | Used from phase |
+|---|---|---|
+| `tokens.html` | 3 colours at known areas, 1 colour hidden (must be ignored), CSS vars incl. a var chain, a 5-step type scale, a `clamp()` heading, a two-layer tinted shadow, radii 4/8/999 | 1 |
+| `dark.html` | same tokens with a `prefers-color-scheme: dark` block and a `.dark` class toggle | 1 |
+| `states.html` | button with hover/focus/active, link hover, disabled input | 2 |
+| `components.html` | 3 cards, 2 button variants, a nav, one cookie banner (must be detected and hidden) | 2 |
+| `graphics.html` | inline icon set (Lucide paths), a layered radial gradient, an SVG grain filter, a self-hosted woff2 | 3 |
+| `motion-css.html` | keyframes with known `cubic-bezier`, a transition on hover, an infinite loop, a 5-item stagger, an IntersectionObserver reveal | 4–5 |
+| `motion-js.html` | rAF-driven spring with known k=210, d=24; a bezier tween by JS; a scroll-linked progress bar | 5–6 |
+| `smooth-scroll.html` | Lenis-style smooth scroll (vendored copy) + scroll reveals | 6 |
+| `canvas.html` | 2D particles with seeded random; a WebGL quad with a known fragment shader | 7 |
+| `tall.html` | 30,000 px page with a sticky header (stitching and sticky-hiding test) | 0 |
+
+Error budgets: colours exact hex (fixture) / ΔE ≤ 1; sizes exact px; timings ± 1 frame (16.7 ms); bezier control points ± 0.02;
+spring k ± 5%, d ± 10%.
+
+## Phases
+
+| # | Phase | Done when |
+|---|---|---|
+| 0 | **Scaffold** (repo: public `github.com/quantoxt/design-engine`, already created): `package.json` (`playwright-core` pinned exactly), `lib/browser.mjs` with both browser kinds and enable-before-navigation (`01-architecture.md`), `cli.mjs`, `lib/browser.mjs` (browser resolution order, CDP session, instruments injection, settle, overlays, stitched screenshots), `scripts/setup.mjs`, `doctor`, `.gitignore`, GitHub Actions CI, README for strangers | `capture <url>` opens each test site and writes a stitched full-page screenshot and a stub report; `tall.html` stitches correctly; the t=0 animation and second-origin stylesheet test passes; CI passes on a clean Ubuntu runner (proves no dependency on the owner's machine) |
+| 1 | **Static tokens**: snapshot at 3 widths, vars, colour, type, spacing, shape, breakpoints, dark mode | Fixture tokens returned exactly; on the 3 sites the top colours and type groups match what a human sees |
+| 2 | **States + components** | Fixture hover state captured; buttons/cards/nav clustered on all 3 sites with crops |
+| 3 | **Graphics + assets**: SVG, images, gradients, textures, fonts | Assets saved with source URLs; icon set guessed on dusk.bot; gradient stacks parsed |
+| 4 | **Motion inventory**: Animation domain, keyframes text, triggers (load, loop, hover, scroll-enter) | omniroute's keyframe animations all listed with trigger and timing |
+| 5 | **Deterministic capture + fitting**: BeginFrame stepping, seekAnimations, frame sheets, bezier/spring/linear fits, stagger | Fixture animations (known bezier, known spring k/d) fitted within error budget |
+| 6 | **JS motion**: style recorder, GSAP hook, Lenis handling, scroll-linked mapping | A Framer-Motion-style spring fixture fitted; treg scroll handled with Lenis |
+| 7 | **Canvas / WebGL / Lottie / Rive** | treg's 4 canvases summarized with frame sheets; shader capture tested on a WebGL fixture |
+| 8 | **Agent pass + validator + publish** | DESIGN.md for all 3 sites passes `validate`; human scores logged |
+| 9 | **Motion studio bridge**: `lib/web-motion.js` there (by hand), refs import, replay check | One captured animation per site replayed in the studio; side-by-side verdict logged |
+| 10 | **Skill**: thin installer, `engine.lock`, tagging | Fresh project: "extract the design of treg.to" → DESIGN.md published, nothing else touched |
+
+## Progress
+
+| Phase | State | Notes |
+|---|---|---|
+| 0 | not started | |
+| 1 | not started | |
+| 2 | not started | |
+| 3 | not started | |
+| 4 | not started | |
+| 5 | not started | |
+| 6 | not started | |
+| 7 | not started | |
+| 8 | not started | |
+| 9 | not started | |
+| 10 | not started | |
+
+## Rules for agents working on this
+
+- Read `00-start-here.md` first. Never put a value in DESIGN.md that the engine didn't measure.
+- Tests use fixtures and recorded snapshots, never live sites. Live runs are manual checks.
+- Don't edit the motion studio from this project's sessions except phase 9, and then only the files named in `03-motion.md`.
+- Keep `out/` out of git (it holds other sites' fonts and images).
+- If a site blocks headless Chrome, report it and move on. No bot-wall workarounds.
+
+## Open questions (decide when the phase arrives)
+
+- Phase 1: are 3 widths enough, or add 1920 for large-screen layouts?
+- Phase 5: `chrome-headless-shell` has to be installed alongside Playwright's Chromium for BeginFrame control. Confirm it runs on this machine.
+- Phase 8: the agent pass writes DESIGN.md; should it also build a one-page sample from it for the human check, every time or on request?

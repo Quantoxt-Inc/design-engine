@@ -39,7 +39,7 @@ spring k ± 5%, d ± 10%.
 
 | # | Phase | Done when |
 |---|---|---|
-| 0 | **Scaffold** (repo: private `github.com/quantoxt/design-engine`, already created): `package.json` (`playwright-core` pinned exactly), `lib/browser.mjs` with both browser kinds and enable-before-navigation (`01-architecture.md`), `cli.mjs`, `lib/browser.mjs` (browser resolution order, CDP session, instruments injection, settle, overlays, stitched screenshots), `scripts/setup.mjs`, `doctor`, `.gitignore`, GitHub Actions CI, README for strangers | `capture <url>` opens each test site and writes a stitched full-page screenshot and a stub report; `tall.html` stitches correctly; the t=0 animation and second-origin stylesheet test passes; CI passes on a clean Ubuntu runner (proves no dependency on the owner's machine) |
+| 0 | **Scaffold** (repo: private `github.com/quantoxt/design-engine`, already created): `package.json` (`playwright-core` pinned exactly), `cli.mjs`, `lib/browser.mjs` (both browser kinds and enable-before-navigation; browser resolution order, CDP session, instruments injection, settle, overlays, stitched screenshots), `scripts/setup.mjs`, `doctor`, `.gitignore`, GitHub Actions CI, README for strangers | `capture <url>` opens each test site and writes a stitched full-page screenshot and a stub report; `tall.html` stitches correctly; the t=0 animation and second-origin stylesheet test passes; CI passes on a clean Ubuntu runner (proves no dependency on the owner's machine) |
 | 1 | **Static tokens**: snapshot at 3 widths, vars, colour, type, spacing, shape, breakpoints, dark mode | Fixture tokens returned exactly; on the 3 sites the top colours and type groups match what a human sees |
 | 2 | **States + components** | Fixture hover state captured; buttons/cards/nav clustered on all 3 sites with crops |
 | 3 | **Graphics + assets**: SVG, images, gradients, textures, fonts | Assets saved with source URLs; icon set guessed on dusk.bot; gradient stacks parsed |
@@ -55,7 +55,7 @@ spring k ± 5%, d ± 10%.
 
 | Phase | State | Notes |
 |---|---|---|
-| 0 | not started | |
+| 0 | done (2026-11-18) | Scaffold built. `npm test` 4/4 pass (resolve order, t=0 anim + cross-origin sheet, stitch unit, tall ~30k px). Manual `capture`: fixtures tall (1440x30264, settled) + dusk.bot (settled, 13 tiles, 348 anims, 14 sheets). CI config + F11 guard written; clean-runner proof pending first Actions run. |
 | 1 | not started | |
 | 2 | not started | |
 | 3 | not started | |

@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run setup
+      - run: npm test
+      - name: guard against committing other sites' assets (F11)
+        run: |
+          bad_out=$(git ls-files 'out/**' || true)
+          if [ -n "$bad_out" ]; then
+            echo "tracked files under out/:"
+            echo "$bad_out"
+            exit 1
+          fi
+          bad_fonts=$(git ls-files '*.woff2' '*.woff' '*.ttf' '*.otf' | grep -v '^fixtures/' || true)
+          if [ -n "$bad_fonts" ]; then
+            echo "tracked font files outside fixtures/:"
+            echo "$bad_fonts"
+            exit 1
+          fi

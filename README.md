@@ -4,16 +4,23 @@ Internal tool. Opens a website in real Chromium, measures its design (tokens, mo
 `DESIGN.md` in the getdesign.md / Google DESIGN.md format, plus the raw measurements and evidence.
 Motion comes out as timelines the motion studio (`../MOTION DESIGN`) can replay.
 
-**Status:** planned, not built. Plans and progress: `_internal/00-start-here.md`.
+**Status:** phase 0 built. `capture` opens a URL in real Chromium, settles, scrolls, writes a stitched
+full-page screenshot plus a stub report. Token/motion/graphics extractors land in later phases.
 
-## Stack
+## Requirements
 
 - Node.js 20+
-- `playwright-core` to launch Chromium, raw CDP for capture
-- `chrome-headless-shell` for deterministic frame capture (phase 5)
-- ffmpeg for frame sheets and clips
+- ffmpeg (frame sheets and clips; `doctor` reports it)
+  - macOS: `brew install ffmpeg`
+  - Ubuntu: `sudo apt-get install -y ffmpeg`
+  - Windows: `winget install ffmpeg`
+- A Chromium. Resolution order (`lib/browser.mjs`):
+  1. `DESIGN_ENGINE_BROWSER` env var (explicit path wins)
+  2. the browser `playwright-core` installed in its own cache
+  3. a system Chrome/Chromium on PATH
+  4. otherwise: run `npm run setup`
 
-## Setup (once built)
+## Setup
 
 ```sh
 npm ci
@@ -22,16 +29,22 @@ node cli.mjs doctor      # shows which browser it will use and what's missing
 ```
 
 Uses an existing compatible browser when there is one; set `DESIGN_ENGINE_BROWSER` to force a specific binary.
+`DESIGN_ENGINE_HEADLESS_SHELL` forces the deterministic-capture binary (phase 5).
 
-## Use (once built)
+## Use (phase 0)
 
 ```sh
 node cli.mjs capture https://treg.to                 # → out/treg.to/
-node cli.mjs validate out/treg.to
-node cli.mjs publish out/treg.to --to <design-dir>   # or set DESIGN_ENGINE_PUBLISH_DIR
+node cli.mjs capture <url> --out out --widths 1440,768,375
+node cli.mjs doctor
 ```
+
+`validate` and `publish` land in phase 8.
+
+Exit codes: 0 when every stage passed, 2 when some stage failed (output still written).
 
 ## Notes
 
 - Output in `out/` contains other sites' fonts and images: reference only, never committed, never shipped.
-- Public pages only; one page load per run; no bot-wall workarounds.
+- Public pages only; one page load per run (+ at most one deterministic-capture load in phase 5); no bot-wall workarounds.
+- Never clicks "accept" on consent banners; overlays are recorded then hidden with injected CSS.

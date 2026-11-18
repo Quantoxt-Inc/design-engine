@@ -2,6 +2,12 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-18 · phase 0 builder note
+
+- F11 fixed: `.github/workflows/ci.yml` has a guard step that fails on any tracked `out/**` path or font file outside `fixtures/`. Verified locally: `git ls-files` shows neither.
+- F13 fixed: phase 0 row in `06-build-plan.md` no longer lists `lib/browser.mjs` twice.
+- Phase 0 built and committed. `npm test`: 4/4 pass. Manual `capture` on fixtures (tall: 1440x30264, 34 tiles, settled) and on dusk.bot (settled, 13 tiles, 348 animations, 14 stylesheets). Clean-Ubuntu CI proof pending first Actions run.
+
 ## Needs owner decision
 
 (none open)

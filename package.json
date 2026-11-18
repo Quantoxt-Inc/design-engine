@@ -1,0 +1,19 @@
+{
+  "name": "design-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Internal tool. Opens a website in real Chromium, measures its design and outputs DESIGN.md plus raw measurements.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "test": "node --test test/browser.test.mjs test/tall.test.mjs",
+    "doctor": "node cli.mjs doctor"
+  },
+  "dependencies": {
+    "playwright-core": "1.63.0",
+    "pngjs": "^7.0.0"
+  }
+}

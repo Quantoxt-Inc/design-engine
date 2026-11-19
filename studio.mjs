@@ -35,6 +35,10 @@ const PUBLIC = {
   'index.html': 'text/html; charset=utf-8',
   'app.mjs': 'text/javascript',
   'style.css': 'text/css',
+  'fonts/spacegrotesk-latin.woff2': 'font/woff2',
+  'fonts/ibmplexmono-400.woff2': 'font/woff2',
+  'fonts/ibmplexmono-500.woff2': 'font/woff2',
+  'fonts/ibmplexmono-600.woff2': 'font/woff2',
 };
 
 const send = (res, code, body, type = 'application/json') =>

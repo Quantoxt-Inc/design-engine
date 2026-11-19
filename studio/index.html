@@ -1,14 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-ground="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>design-engine studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c2410c'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><a href="#/">design-engine studio</a><span id="flash"></span></header>
-<main id="app">loading…</main>
+<header class="topbar">
+  <div class="wordmark"><a href="#/">DESIGN—ENGINE</a><span class="sub">specimen room</span></div>
+  <div class="spacer"></div>
+  <span id="flash" class="mono muted" role="status"></span>
+  <button class="ground-toggle" id="ground" type="button" title="Toggle light / dark ground">ground: light</button>
+</header>
+<main id="app"><p class="muted mono">loading…</p></main>
 <script type="module" src="/app.mjs"></script>
 </body>
 </html>

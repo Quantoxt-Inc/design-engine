@@ -1,9 +1,35 @@
-// Studio UI: hash routes #/ #/run/<site> #/site/<site>. Vanilla, no build.
+// design-engine studio: measurement lab / specimen plates (see studio/DESIGN.md).
+// Hash routes: #/  #/run/:site  #/site/:site  #/site/:site/{colors,type,layout,components}
 // Everything shown comes from the API (which reads out/<site>/ files).
 // Captured files load only through <img>, never inlined.
 const app = document.getElementById('app');
 const flash = document.getElementById('flash');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ground: light/dark judging surface, persisted, OS default */
+const Ground = {
+  get() { return document.documentElement.dataset.ground || 'light'; },
+  set(g) {
+    document.documentElement.dataset.ground = g;
+    try { localStorage.setItem('de-ground', g); } catch {}
+    const b = document.getElementById('ground');
+    if (b) b.textContent = `ground: ${g}`;
+  },
+  init() {
+    let g = null;
+    try { g = localStorage.getItem('de-ground'); } catch {}
+    if (g !== 'light' && g !== 'dark') g = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    this.set(g);
+    document.getElementById('ground').addEventListener('click', () => this.set(this.get() === 'light' ? 'dark' : 'light'));
+  },
+};
+
+let figNo = 0;
+const fig = (label, caption) => {
+  figNo += 1;
+  return `<figcaption><span class="figno">Fig. ${figNo}</span><span>${esc(label)}</span><span class="spacer"></span><span>${caption}</span></figcaption>`;
+};
+const plate = (label, caption, body) => `<figure class="plate" style="margin-left:0;margin-right:0"><div class="plate-body">${body}</div>${fig(label, caption)}</figure>`;
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -13,24 +39,20 @@ async function api(path, opts) {
   return body;
 }
 
-// Minimal markdown render for our own report.md (headings, bold, code, lists).
+/* minimal markdown render for our own report.md */
 function renderMd(md) {
   const lines = String(md || '').split('\n');
   let html = '', inList = false;
-  const inline = (t) => esc(t)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   for (const line of lines) {
     const h = line.match(/^(#{1,3}) (.*)/);
     if (h) {
       if (inList) { html += '</ul>'; inList = false; }
-      const lvl = h[1].length;
-      html += `<h${lvl}>${inline(h[2])}</h${lvl}>`;
+      html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
     } else if (/^- /.test(line)) {
-      if (!inList) { html += '<ul class="stages">'; inList = true; }
-      const item = inline(line.slice(2));
+      if (!inList) { html += '<ul>'; inList = true; }
       const cls = /FAILED|failed|TRUNCATED|DISABLED/.test(line) ? ' class="bad"' : (/^All stages passed/.test(line) ? ' class="ok"' : '');
-      html += `<li${cls}>${item}</li>`;
+      html += `<li${cls}>${inline(line.slice(2))}</li>`;
     } else if (!line.trim()) {
       if (inList) { html += '</ul>'; inList = false; }
     } else {
@@ -39,7 +61,7 @@ function renderMd(md) {
     }
   }
   if (inList) html += '</ul>';
-  return html;
+  return `<div class="report">${html}</div>`;
 }
 
 function badges(cap) {
@@ -47,29 +69,86 @@ function badges(cap) {
     `<span class="badge ${cap.ok ? 'ok' : 'bad'}">${cap.ok ? 'all stages passed' : 'has failures'}</span>`;
 }
 
+/* ruler + crosshair for a shot plate: image-pixel ticks and readout */
+function annotateShot(wrap) {
+  const img = wrap.querySelector('img.shot');
+  if (!img) return;
+  const build = () => {
+    const natW = img.naturalWidth, natH = img.naturalHeight;
+    if (!natW) return;
+    let ruler = wrap.querySelector('.ruler');
+    if (!ruler) {
+      ruler = document.createElement('div');
+      ruler.className = 'ruler';
+      ruler.setAttribute('aria-hidden', 'true');
+      wrap.prepend(ruler);
+    }
+    ruler.innerHTML = '';
+    const step = natW > 6000 ? 500 : 100;
+    for (let x = 0; x <= natW; x += step) {
+      const t = document.createElement('div');
+      t.className = 'tick' + (x % (step * 5) === 0 ? '' : ' minor');
+      t.style.left = `${(x / natW) * 100}%`;
+      if (x % (step * 5) === 0) t.innerHTML = `<span>${x}</span>`;
+      ruler.appendChild(t);
+    }
+    let v = wrap.querySelector('.crosshair-v'), hh = wrap.querySelector('.crosshair-h'), ro = wrap.querySelector('.coords');
+    if (!v) {
+      v = document.createElement('div'); v.className = 'crosshair-v';
+      hh = document.createElement('div'); hh.className = 'crosshair-h';
+      ro = document.createElement('div'); ro.className = 'coords';
+      wrap.append(v, hh, ro);
+    }
+    wrap.onmousemove = (ev) => {
+      const r = img.getBoundingClientRect();
+      const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+      if (fx < 0 || fx > 1 || fy < 0 || fy > 1) { wrap.classList.remove('live'); return; }
+      wrap.classList.add('live');
+      const ix = Math.round(fx * natW), iy = Math.round(fy * natH);
+      v.style.left = `${fx * 100}%`;
+      hh.style.top = `${(ev.clientY - r.top) / r.height * 100}%`;
+      ro.textContent = `${ix}, ${iy} px`;
+    };
+    wrap.onmouseleave = () => wrap.classList.remove('live');
+  };
+  if (img.complete && img.naturalWidth) build();
+  else img.addEventListener('load', build, { once: true });
+}
+function annotateAll(root = document) {
+  root.querySelectorAll('.shotwrap[data-annotate]').forEach(annotateShot);
+}
+
+/* ---------------- home ---------------- */
 async function viewHome() {
+  figNo = 0;
   let caps = [];
-  try { caps = await api('/api/captures'); } catch (e) { app.innerHTML = `<p class="bad">server error: ${esc(e.message)}</p>`; return; }
+  try { caps = await api('/api/captures'); } catch (e) { app.innerHTML = `<p class="bad mono">server error: ${esc(e.message)}</p>`; return; }
   app.innerHTML = `
     <h1>Captures</h1>
-    <form class="capture" id="capform">
-      <input type="url" id="capurl" required placeholder="https://example.com" size="40">
-      <button type="submit">Capture</button>
-    </form>
-    <fieldset><legend>Coming with later phases (disabled)</legend>
-      <label>Widths <input type="text" value="1440, 768, 375" disabled title="phase 1"></label>
-      <label><input type="checkbox" disabled title="phase 1"> dark</label>
-      <label>Stages <input type="text" value="all" disabled title="phase 8"></label>
-    </fieldset>
+    <p class="lede">Measured design of public pages. Every number below was read from a real Chromium session — the studio judges nothing, it only files the evidence.</p>
+    <figure class="plate"><div class="plate-body">
+      <form class="capture" id="capform">
+        <input type="url" id="capurl" required placeholder="https://example.com" aria-label="URL to capture">
+        <button class="primary" type="submit">Capture</button>
+      </form>
+      <fieldset><legend>Later phases (disabled)</legend>
+        <label>Widths <input type="text" value="1440, 768, 375" disabled title="phase 1"></label>
+        <label><input type="checkbox" disabled title="phase 1"> dark</label>
+        <label>Stages <input type="text" value="all" disabled title="phase 8"></label>
+      </fieldset>
+    </div>${fig('new plate', 'one page load per run; public pages only')}</figure>
     <div class="cards">
       ${caps.map((c) => `
-        <div class="card">
-          ${c.screenshot?.path ? `<a href="#/site/${esc(c.site)}"><img loading="lazy" src="/api/sites/${esc(c.site)}/file?path=${encodeURIComponent(c.screenshot.path)}" alt=""></a>` : '<p>no screenshot</p>'}
-          <h3><a href="#/site/${esc(c.site)}">${esc(c.site)}</a></h3>
-          <p>${badges(c)}</p>
-          <p><small>${c.screenshot ? `${c.screenshot.width}×${c.screenshot.height}, ${c.screenshot.tiles} tiles` : ''} · ${c.animations ?? '?'} animations · ${esc(c.capturedAt || '')}</small></p>
-          <p><a href="#/run/${esc(c.site)}">run / re-capture</a></p>
-        </div>`).join('') || '<p>No captures yet. Paste a URL above.</p>'}
+        <figure class="plate card">
+          ${c.screenshot?.path ? `<a href="#/site/${esc(c.site)}"><img loading="lazy" class="shot" src="/api/sites/${esc(c.site)}/file?path=${encodeURIComponent(c.screenshot.path)}" alt=""></a>` : '<div class="plate-body"><p class="muted">no screenshot</p></div>'}
+          <div class="plate-body">
+            <h3 style="margin:0"><a href="#/site/${esc(c.site)}">${esc(c.site)}</a></h3>
+            <p>${badges(c)}</p>
+            <p class="mono muted" style="font-size:12px">${c.screenshot ? `${c.screenshot.width}×${c.screenshot.height} · ${c.screenshot.tiles} tiles` : ''} · ${c.animations ?? '?'} anim · ${esc(c.capturedAt || '')}</p>
+            <p><a href="#/run/${esc(c.site)}">run / re-capture</a></p>
+          </div>
+          ${fig(c.site, 'overview plate')}
+        </figure>`).join('') || '<p>No captures yet. Paste a URL above.</p>'}
     </div>`;
   document.getElementById('capform').addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -82,26 +161,46 @@ async function viewHome() {
   });
 }
 
+/* ---------------- run ---------------- */
 async function viewRun(site) {
-  app.innerHTML = `<h1>Run: ${esc(site)}</h1><ul class="stages" id="stages"></ul><div class="log" id="log"></div>
-    <p><button id="cancel">Cancel</button> <a href="#/site/${esc(site)}">site view</a></p>`;
-  const stagesEl = document.getElementById('stages'), logEl = document.getElementById('log');
+  figNo = 0;
+  app.innerHTML = `<h1>Run <span class="mono muted" style="font-size:0.6em">${esc(site)}</span></h1>
+    <div id="runbody"><p class="muted mono">looking for a run…</p></div>`;
+  const body = document.getElementById('runbody');
+  let run;
+  try { run = await api(`/api/runs/${encodeURIComponent(site)}`); }
+  catch {
+    body.innerHTML = `<p>No run recorded for ${esc(site)}. Start one from <a href="#/">home</a>.</p>`;
+    return;
+  }
+  body.innerHTML = `
+    <figure class="plate"><div class="plate-body">
+      <p><span class="livedot${run.status === 'running' ? ' on' : ''}" id="rundot"></span><span class="mono" id="runstatus">${esc(run.status)}</span></p>
+      <ul class="stages" id="stages"></ul>
+    </div>${fig(`${site} · run`, `started ${esc(run.startedAt || '')}`)}</figure>
+    <figure class="plate"><div class="log" id="runlog" aria-live="polite"></div>${fig(`${site} · run log`, 'engine output, verbatim')}</figure>
+    <p><button id="cancelbtn" type="button">Cancel run</button> <a class="btn" href="#/site/${esc(site)}">site view</a></p>`;
+  const stagesEl = document.getElementById('stages'), logEl = document.getElementById('runlog');
   const addStage = (e) => {
     let li = document.getElementById(`st-${e.name}`);
     if (e.phase === 'start' && !li) {
       li = document.createElement('li'); li.id = `st-${e.name}`; stagesEl.appendChild(li);
     }
-    if (e.phase === 'end' && li) li.innerHTML = `${esc(e.name)}: <b class="${e.ok ? 'ok' : 'bad'}">${e.ok ? 'ok' : 'FAILED'}</b> (${e.ms} ms)${e.ok ? '' : ` — ${esc(e.error)}`}`;
-    else if (e.phase === 'start' && li) li.textContent = `${e.name}: running…`;
+    if (!li) return;
+    li.innerHTML = e.phase === 'end'
+      ? `${esc(e.name)}: <b class="${e.ok ? 'ok' : 'bad'}">${e.ok ? 'ok' : 'FAILED'}</b><span class="ms">${e.ms} ms</span>${e.ok ? '' : ` — ${esc(e.error)}`}`
+      : `${esc(e.name)}: running…`;
   };
   const addLog = (msg) => { const d = document.createElement('div'); d.textContent = msg; logEl.appendChild(d); logEl.scrollTop = 1e9; };
-  try {
-    const run = await api(`/api/runs/${encodeURIComponent(site)}`);
-    run.events.forEach((e) => { if (e.type === 'stage') addStage(e); else if (e.type === 'log') addLog(e.msg); });
-    if (run.status !== 'running') { addLog(`finished: ${run.status}`); if (run.failures?.length) addLog(run.failures.join('\n')); return; }
-  } catch (e) {
-    // No run yet for this site: offer to start one from the site name.
-    app.innerHTML = `<h1>Run: ${esc(site)}</h1><p>No run recorded. Start one from <a href="#/">home</a>.</p>`;
+  (run.events || []).forEach((e) => {
+    if (e.type === 'stage') addStage(e);
+    else if (e.type === 'log') addLog(e.msg);
+    else if (e.type === 'done') addLog(`finished: ${e.status}`);
+  });
+  if (run.status !== 'running') {
+    document.getElementById('rundot').classList.remove('on');
+    document.getElementById('cancelbtn')?.remove();
+    if (run.failures?.length) addLog(run.failures.join('\n'));
     return;
   }
   const es = new EventSource(`/api/runs/${encodeURIComponent(site)}/events`);
@@ -109,125 +208,171 @@ async function viewRun(site) {
     const e = JSON.parse(ev.data);
     if (e.type === 'stage') addStage(e);
     else if (e.type === 'log') addLog(e.msg);
-    else if (e.type === 'done') { addLog(`finished: ${e.status}`); es.close(); }
+    else if (e.type === 'done') {
+      addLog(`finished: ${e.status}`);
+      document.getElementById('runstatus').textContent = e.status;
+      document.getElementById('rundot').classList.remove('on');
+      es.close();
+    }
   };
-  es.onerror = () => { es.close(); };
-  document.getElementById('cancel').addEventListener('click', async () => {
+  es.onerror = () => es.close();
+  document.getElementById('cancelbtn').addEventListener('click', async () => {
     try { await api(`/api/runs/${encodeURIComponent(site)}`, { method: 'DELETE' }); addLog('cancelling…'); }
     catch (e) { addLog(`cancel failed: ${e.message}`); }
   });
 }
 
-async function viewSite(site) {
+/* ---------------- site overview ---------------- */
+async function viewSite(site, sub) {
+  figNo = 0;
   let ov;
   try { ov = await api(`/api/sites/${encodeURIComponent(site)}`); }
-  catch (e) { app.innerHTML = `<p class="bad">${esc(e.message)}</p><p><a href="#/">back</a></p>`; return; }
-  const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
-  const defaultShot = shots.find((f) => f.path.includes('page-1440')) || shots[0];
+  catch (e) { app.innerHTML = `<p class="bad mono">${esc(e.message)}</p><p><a href="#/">back</a></p>`; return; }
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
-  const tabs = tokens && tokens.colors ? ' | <a href="#/site/' + esc(site) + '/colors">colors</a> | <a href="#/site/' + esc(site) + '/type">type</a> | <a href="#/site/' + esc(site) + '/layout">layout</a>' : '';
-  if (tokens && tokens.components) tabs += ' | <a href="#/site/' + esc(site) + '/components">components</a>';
+  const hasTokens = !!(tokens && tokens.colors);
+  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`]];
+  const nav = `<nav class="tabs" aria-label="Site views">${tabs.map(([k, h]) => `<a href="${h}" aria-selected="${(sub || 'overview') === k}">${k}</a>`).join('')}</nav>`;
+  if (sub && sub !== 'overview') return viewTokens(site, sub, tokens, ov, nav);
+  const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
+  const defaultShot = shots.find((f) => f.path.includes('page-1440')) || shots[0];
+  const widths = shots.map((f) => f.path.split('/').pop().replace('page-', '').replace('.png', ''));
   app.innerHTML = `
     <h1>${esc(site)}</h1>
-    <p>${badges(ov)} <a href="#/run/${esc(site)}">re-capture</a>${tabs}</p>
-    <div class="tabs" role="tablist">
-      ${shots.map((f, i) => `<button data-f="${esc(f.path)}" aria-selected="${f === defaultShot}">${esc(f.path.split('/').pop().replace('page-', '').replace('.png', ''))}</button>`).join('')}
+    <p>${badges(ov)} <span class="mono muted" style="font-size:12px">${esc(ov.capturedAt || '')}</span> <a class="btn" href="#/run/${esc(site)}" style="margin-left:12px">re-capture</a></p>
+    ${nav}
+    <div class="tabs" role="tablist" aria-label="Widths" style="border-top:1px solid var(--hairline)">
+      ${shots.map((f, i) => `<button data-f="${esc(f.path)}" aria-selected="${f === defaultShot}" role="tab">${esc(widths[i])}</button>`).join('')}
     </div>
-    <div class="shotwrap"><img class="shot" id="shot" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(defaultShot?.path || '')}" alt=""></div>
-    <h2>Report</h2>
-    <div>${renderMd(ov.reportMd)}</div>`;
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', 'false'));
+    <figure class="plate"><div class="shotwrap" data-annotate style="max-height:78vh;overflow:auto">
+      <img class="shot" id="shot" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(defaultShot?.path || '')}" alt="full-page screenshot">
+    </div>${fig(`${site} · page`, defaultShot ? `${ov.screenshot.width}×${ov.screenshot.height} · ${ov.screenshot.tiles} tiles · hover for coordinates` : 'no screenshot')}</figure>
+    ${ov.screenshot?.stickyShot ? `<figure class="plate"><div class="plate-body"><img class="shot" style="border:none" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(ov.screenshot.stickyShot)}" alt="sticky chrome"></div>${fig(`${site} · sticky chrome`, 'fixed chrome, shot once')}</figure>` : ''}
+    <figure class="plate"><div class="plate-body reportwrap">${renderMd(ov.reportMd)}</div>${fig(`${site} · report`, ov.ok ? 'all stages passed' : 'has failures — see highlighted lines')}</figure>`;
+  annotateAll(app);
+  const shotEl = document.getElementById('shot');
+  document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-selected', 'false'));
     b.setAttribute('aria-selected', 'true');
-    document.getElementById('shot').src = `/api/sites/${esc(site)}/file?path=${encodeURIComponent(b.dataset.f)}`;
+    shotEl.src = `/api/sites/${esc(site)}/file?path=${encodeURIComponent(b.dataset.f)}`;
   }));
 }
 
-async function viewTokens(site, which) {
-  let tokens;
-  try { tokens = await api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('tokens.json')}`); }
-  catch (e) { app.innerHTML = `<p class="bad">no tokens yet for ${esc(site)} (${esc(e.message)})</p><p><a href="#/site/${esc(site)}">back</a></p>`; return; }
-  const nav = `<p><a href="#/site/${esc(site)}">overview</a> | <a href="#/site/${esc(site)}/colors">colors</a> | <a href="#/site/${esc(site)}/type">type</a> | <a href="#/site/${esc(site)}/layout">layout</a> | <a href="#/site/${esc(site)}/components">components</a></p>`;
-  if (which === 'components') {
-    const comps = tokens.components || [];
-    const minor = tokens.components_minor || [];
-    const states = tokens.states || {};
-    const card = (c) => `
-        <div class="card">
-          ${c.crop ? `<img loading="lazy" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">` : '<p><small>no crop</small></p>'}
-          <p><b>${esc(c.name)}</b> <code>${esc(c.id)}</code> ×${c.count}${c.variants?.length > 1 ? ` · ${c.variants.length} variants` : ''}</p>
-          ${c.states && states[c.states] ? `<p><small>states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'nodeIndex', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` (${esc(states[c.states].transition)})` : ''}</small></p>` : ''}
-          ${c.variants?.length > 1 ? `<p><small>variants: ${c.variants.map((v) => `${[v.bg, v.text].filter(Boolean).join('/') || 'noted'}${v.font ? ' ' + v.font[0] + ' ' + v.font[1] : ''} ×${v.count}`).join(' · ')}</small></p>` : ''}
-        </div>`;
-    app.innerHTML = `<h1>${esc(site)} · components</h1>${nav}
-      <p>${comps.length} primary components (${comps.filter((c) => c.count > 1).length} repeated, ${comps.filter((c) => c.count === 1).length} single)${minor.length ? ` · ${minor.length} more in minor` : ''}</p>
-      <div class="cards">${comps.map(card).join('')}</div>
-      ${minor.length ? `<details><summary>${minor.length} minor clusters (no role signal, no interactive member)</summary><div class="cards">${minor.map(card).join('')}</div></details>` : ''}`;
+/* ---------------- token views ---------------- */
+async function viewTokens(site, which, tokens, ov, nav) {
+  figNo = 0;
+  if (!tokens || !tokens.colors) {
+    app.innerHTML = `<h1>${esc(site)}</h1>${nav}<p>No tokens yet for ${esc(site)} — capture the site first.</p>`;
     return;
   }
+  const head = `<h1>${esc(site)} · ${esc(which === 'colors' ? 'colour' : which)}</h1>${nav}`;
   if (which === 'colors') {
-    app.innerHTML = `<h1>${esc(site)} · colors</h1>${nav}
-      <div class="cards">${(tokens.colors || []).map((c) => `
-        <div class="card">
-          <div style="height:48px;border-radius:6px;background:${esc(c.hex)};border:1px solid #8884"></div>
-          <p><code>${esc(c.hex)}</code> ${c.var ? `<code>${esc(c.var)}</code>` : ''}</p>
-          <p><small>oklch ${c.oklch.map((n) => n.toFixed(3)).join(' / ')} · share ${(c.share * 100).toFixed(1)}% · ${c.count} sightings</small></p>
-          <p><small>uses: ${Object.entries(c.uses).map(([k, v]) => `${esc(k)} ${v}`).join(', ')}</small></p>
-          ${c.boxes?.length ? `<p><button data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 20)))}' data-site="${esc(site)}" class="hl">highlight on screenshot</button> <small>${c.boxCount} areas</small></p><div class="shotwrap hide"></div>` : ''}
-        </div>`).join('')}</div>
-      ${tokens.contrast?.length ? `<h2>Contrast pairs</h2><ul>${tokens.contrast.map((p) => `<li><code>${esc(p.fg)}</code> on <code>${esc(p.bg)}</code> — ${p.ratio}:1 ×${p.count}</li>`).join('')}</ul>` : ''}`;
+    app.innerHTML = head + `
+      <p class="ground-note">Judge colours on both grounds — toggle <b>ground</b> above. Swatches sit on neutral grey; the chrome carries no hue of its own.</p>
+      <div class="cards">
+        ${(tokens.colors || []).map((c) => `
+        <figure class="plate card">
+          <div class="swatch" style="background:${esc(c.hex)}"></div>
+          <div class="plate-body">
+            <p class="mono" style="margin:0"><strong>${esc(c.hex)}</strong>${c.var ? ` <code>${esc(c.var)}</code>` : ''}</p>
+            <p class="mono muted" style="font-size:11.5px;margin:6px 0">oklch ${c.oklch.map((n) => Number(n).toFixed(3)).join(' / ')} · share ${(c.share * 100).toFixed(1)}% · ${c.count} sightings</p>
+            <p class="mono muted" style="font-size:11.5px;margin:0">uses: ${Object.entries(c.uses).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</p>
+            ${c.boxes?.length ? `<p style="margin:8px 0 0"><button type="button" class="hl" data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 60)))}' data-site="${esc(site)}">highlight ${c.boxCount} ${c.boxCount === 1 ? 'area' : 'areas'}</button></p><div class="shotwrap hide" data-annotate style="max-height:300px;overflow:auto;margin-top:10px"></div>` : ''}
+          </div>
+          ${fig(`${site} · colour ${c.hex}`, `cluster ${c.id}${c.var ? ` · ${c.var}` : ''}`)}
+        </figure>`).join('')}
+      </div>
+      ${tokens.contrast?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Contrast pairs</h3><table class="meta">${tokens.contrast.map((p) => `<tr><th><code>${esc(p.fg)}</code> on <code>${esc(p.bg)}</code></th><td class="num">${p.ratio}:1</td><td class="num">×${p.count}</td></tr>`).join('')}</table></div>${fig(`${site} · contrast`, 'measured text-on-background pairs')}</figure>` : ''}`;
     document.querySelectorAll('button.hl').forEach((b) => b.addEventListener('click', () => {
       const wrap = b.parentElement.nextElementSibling;
       const boxes = JSON.parse(b.dataset.boxes);
       wrap.classList.remove('hide');
-      wrap.innerHTML = `<div style="position:relative"><img class="shot" src="/api/sites/${encodeURIComponent(b.dataset.site)}/file?path=${encodeURIComponent('evidence/page-1440.png')}"><svg style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none">${boxes.map((bb) => `<rect x="${bb[0]}" y="${bb[1]}" width="${bb[2]}" height="${bb[3]}" fill="none" stroke="red" stroke-width="6"/>`).join('')}</svg></div>`;
+      wrap.innerHTML = `<div style="position:relative"><img class="shot" src="/api/sites/${esc(b.dataset.site)}/file?path=${encodeURIComponent('evidence/page-1440.png')}" alt=""><svg style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none" aria-hidden="true">${boxes.map((bb) => `<rect x="${bb[0]}" y="${bb[1]}" width="${bb[2]}" height="${bb[3]}" fill="none" stroke="var(--signal)" stroke-width="8"/>`).join('')}</svg></div>`;
+      annotateAll(wrap);
       const img = wrap.querySelector('img'), svg = wrap.querySelector('svg');
-      img.addEventListener('load', () => svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`));
+      img.addEventListener('load', () => svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`), { once: true });
+      if (img.complete && img.naturalWidth) svg.setAttribute('viewBox', `0 0 ${img.naturalWidth} ${img.naturalHeight}`);
     }));
     return;
   }
   if (which === 'type') {
-    app.innerHTML = `<h1>${esc(site)} · type</h1>${nav}
-      <p>Scale: ${(tokens.type_scale?.steps || []).join(' / ')}${tokens.type_scale?.ratio ? ` (ratio ${tokens.type_scale.ratio})` : ' (no even ratio)'}</p>
-      ${(tokens.type || []).map((g) => `
-        <div class="card" style="margin-bottom:12px">
-          <p style="font-family:${esc(g.family.join(', '))};font-size:${Math.min(g.size[0], 48)}px;font-weight:${g.weight}">${esc(g.family[0])} ${g.size[0]}px / ${g.weight}</p>
-          <p><small>sizes 1440/768/375: ${g.size.join(' / ')} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · roles: ${g.roles.map(esc).join(', ')}` : ''}</small></p>
-        </div>`).join('')}
-      ${tokens.fluid?.length ? `<h2>Fluid fits</h2><ul>${tokens.fluid.map((f) => `<li>${esc(f.text)}: size = ${f.fit.a}·vw + ${f.fit.b} (err ${f.fit.err}px)</li>`).join('')}</ul>` : ''}`;
+    app.innerHTML = head + `
+      <p class="ground-note">Set in the studio grotesk — the sites' own faces arrive with phase 3 (graphics), when specimens render in the downloaded fonts.</p>
+      <figure class="plate"><div class="plate-body">
+        <p class="mono muted" style="margin-top:0">Scale: ${(tokens.type_scale?.steps || []).join(' / ')}${tokens.type_scale?.ratio ? ` · ratio ${tokens.type_scale.ratio}` : ' · no even ratio'}</p>
+        ${(tokens.type || []).slice(0, 24).map((g) => `
+          <div class="specimen">
+            <div style="font-size:${Math.min(g.size[0], 44)}px;font-weight:${g.weight};line-height:1.15">${esc(g.family[0])} Ag</div>
+            <div class="mono muted" style="font-size:11.5px;margin-top:6px">${esc(g.family.join(', '))} · ${g.size.join(' / ')} px @1440/768/375 · w${g.weight} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · ${g.roles.map(esc).join(', ')}` : ''}</div>
+          </div>`).join('')}
+        ${(tokens.type || []).length > 24 ? `<p class="mono muted">+ ${(tokens.type || []).length - 24} more groups (see tokens.json)</p>` : ''}
+      </div>${fig(`${site} · type`, `${(tokens.type || []).length} groups, top 24 shown`)}</figure>
+      ${tokens.fluid?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Fluid fits</h3><table class="meta">${tokens.fluid.map((f) => `<tr><th>${esc(f.text)}</th><td class="mono">size = ${f.fit.a}·vw + ${f.fit.b} (err ${f.fit.err}px)</td></tr>`).join('')}</table></div>${fig(`${site} · fluid type`, 'least-squares fit across the three widths')}</figure>` : ''}`;
     return;
   }
-  // layout
-  const s = tokens.space || {};
-  app.innerHTML = `<h1>${esc(site)} · layout</h1>${nav}
-    <h2>Spacing (base unit ${s.base ?? '?'})</h2>
-    <p><small>steps: ${(s.steps || []).join(', ')}</small></p>
-    <h2>Radii</h2>
-    <p>${(tokens.radii || []).map((r) => `<span class="badge" title="${r.n} corners">${r.v}px</span>`).join('')}</p>
-    <h2>Shadows</h2>
-    ${(tokens.shadows || []).map((sh) => `<div class="card" style="margin-bottom:12px"><div style="width:120px;height:60px;background:#fff;box-shadow:${sh.layers.map((l) => `${l.inset ? 'inset ' : ''}${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${l.colour}`).join(', ')}"></div><p><small>×${sh.count} · ${esc(sh.where)}</small></p></div>`).join('')}
-    <h2>Borders</h2><p>${(tokens.borders || []).map((b) => `<span class="badge">${esc(b.v)} ×${b.n}</span>`).join('')}</p>
-    <h2>Breakpoints</h2><p>${(tokens.breakpoints || []).map((b) => `<span class="badge">${b.px}px (${b.rules} rules)</span>`).join('')}</p>
-    <h2>Containers</h2><p>${(s.containers || []).map((c) => `<span class="badge">max-width ${c.px}px ×${c.n}</span>`).join('') || '<small>none ≥640px</small>'}</p>
-    <h2>Gutters</h2><p><small>body padding per width: ${[1440, 768, 375].map((w) => `${w}: ${s.gutters?.[w] ?? '?'}`).join(' · ')}</small></p>
-    <h2>Effects</h2>
-    <p><small>opacity&lt;1: ${(tokens.effects?.opacity || []).map((o) => `${o.v} ×${o.n}`).join(', ') || '—'}</small></p>
-    <p><small>backdrop-filter: ${(tokens.effects?.backdropFilter || []).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>
-    <p><small>blend: ${(tokens.effects?.blendModes || []).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>
-    <p><small>z-index: ${(tokens.effects?.zIndex || []).slice(0, 12).map((o) => `${esc(o.v)} ×${o.n}`).join(', ') || '—'}</small></p>`;
+  if (which === 'layout') {
+    const s = tokens.space || {};
+    const maxStep = Math.max(1, ...((s.steps || [1]).map((v) => Math.abs(Number(v)))));
+    const barLabel = (v, h) => h >= 30 ? `<span>${v}</span>` : '';
+    app.innerHTML = head + `
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Spacing${s.base == null ? ' <span class="mono muted" style="font-weight:400;font-size:12px">· no clean base unit (fractional scale)</span>' : ` · base unit <span class="mono">${s.base}</span>`}</h3>
+        <div class="barwrap"><div class="bars" role="img" aria-label="spacing steps">${(s.steps || []).map((v) => { const h = Math.max(4, (Math.abs(v) / maxStep) * 100); return `<div class="bar" style="height:${h}%" title="${v}px${v < 0 ? ' (negative)' : ''}">${barLabel(v, h)}</div>`; }).join('')}</div></div>
+        <p class="mono muted" style="font-size:11.5px">gaps: ${(s.gap || []).map((g) => `${g.v}×${g.n}`).join(', ') || '—'} · gutters 1440/768/375: ${[1440, 768, 375].map((w) => s.gutters?.[w] ?? '?').join(' / ')} px body padding</p>
+      </div>${fig(`${site} · spacing`, `${(s.steps || []).length} steps${s.base == null ? ', no clean base' : `, base ${s.base}`}`)}</figure>
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Shape</h3>
+        <p>${(tokens.radii || []).map((r) => `<span class="badge" title="${r.n} corners">${r.v}px</span>`).join('') || '<span class="muted">no radii</span>'}</p>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin:12px 0">
+          ${(tokens.shadows || []).slice(0, 6).map((sh, i) => `<div><div style="width:110px;height:56px;background:var(--plate);border:1px solid var(--hairline);border-radius:8px;box-shadow:${sh.layers.map((l) => `${l.inset ? 'inset ' : ''}${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${l.colour}`).join(', ')}"></div><div class="mono muted" style="font-size:10.5px;margin-top:4px">shadow ${i + 1} ×${sh.count}</div></div>`).join('')}
+        </div>
+        <p>${(tokens.borders || []).map((b) => `<span class="badge">${esc(b.v)} ×${b.n}</span>`).join('')}</p>
+      </div>${fig(`${site} · shape`, 'radii, shadows rendered as boxes, borders')}</figure>
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Breakpoints & containers</h3>
+        <p>${(tokens.breakpoints || []).map((b) => `<span class="badge">${b.px}px · ${b.rules} rules</span>`).join('')}</p>
+        <p class="mono muted" style="font-size:11.5px">containers: ${(s.containers || []).map((c) => `max-width ${c.px}px ×${c.n}`).join(' · ') || '—'}</p>
+      </div>${fig(`${site} · breakpoints`, 'media widths ranked by rule count')}</figure>
+      ${tokens.effects && (tokens.effects.backdropFilter?.length || tokens.effects.blendModes?.length || tokens.effects.zIndex?.length) ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Effects</h3><table class="meta">
+        ${tokens.effects.backdropFilter?.length ? `<tr><th>backdrop-filter</th><td class="mono">${tokens.effects.backdropFilter.map((o) => `${esc(o.v)} ×${o.n}`).join('<br>')}</td></tr>` : ''}
+        ${tokens.effects.blendModes?.length ? `<tr><th>blend modes</th><td class="mono">${tokens.effects.blendModes.map((o) => `${esc(o.v)} ×${o.n}`).join('<br>')}</td></tr>` : ''}
+        ${tokens.effects.zIndex?.length ? `<tr><th>z-index</th><td class="mono">${tokens.effects.zIndex.slice(0, 10).map((o) => `${esc(o.v)} ×${o.n}`).join('<br>')}</td></tr>` : ''}
+      </table></div>${fig(`${site} · effects`, 'filter, blend and stacking tokens')}</figure>` : ''}`;
+    return;
+  }
+  /* components */
+  const comps = tokens.components || [];
+  const minor = tokens.components_minor || [];
+  const states = tokens.states || {};
+  const card = (c) => `
+    <figure class="plate card">
+      ${c.crop ? `<img loading="lazy" class="shot" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
+      <div class="plate-body">
+        <p style="margin-top:0"><b>${esc(c.name)}</b> <code class="mono muted">${esc(c.id)}</code> <span class="mono muted">×${c.count}</span>${c.variants?.length > 1 ? ` <span class="badge solid">${c.variants.length} variants</span>` : ''}</p>
+        ${c.states && states[c.states] ? `<p class="mono muted" style="font-size:11.5px">states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` · ${esc(states[c.states].transition)}` : ''}</p>` : ''}
+                ${c.variants?.length > 1 ? `<p class="mono muted" style="font-size:11.5px">variants:<br>${c.variants.map((v) => `bg ${v.bg || '—'} · text ${v.text || '—'}${v.font ? ` · ${v.font[0]} ${v.font[1]}` : ''} ×${v.count}`).join('<br>')}</p>` : ''}
+      </div>
+      ${fig(`${site} · ${c.name} ${c.id}`, `${c.count} instances${c.items ? ` · ${c.items} items` : ''}`)}
+    </figure>`;
+  app.innerHTML = head + `
+    <p class="lede">${comps.length} primary components${minor.length ? ` · ${minor.length} more below in minor` : ''}. Primary = named kinds and interactive clusters, ranked by count × area.</p>
+    <div class="cards">${comps.map(card).join('')}</div>
+    ${minor.length ? `<h2>Minor clusters</h2><p class="lede">Repeated with no role signal and no interactive member — decoration, text styles, icons. Still measured, still cropped.</p><div class="cards">${minor.map(card).join('')}</div>` : ''}`;
 }
 
-function route() {
+async function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
   const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
-  if (run) return viewRun(decodeURIComponent(run[1]));
-  if (sub) return viewTokens(decodeURIComponent(sub[1]), sub[2]);
-  if (site) return viewSite(decodeURIComponent(site[1]));
-  return viewHome();
+  if (run) await viewRun(decodeURIComponent(run[1]));
+  else if (sub) await viewSite(decodeURIComponent(sub[1]), sub[2]);
+  else if (site) await viewSite(decodeURIComponent(site[1]), null);
+  else await viewHome();
+  const active = document.querySelector('.tabs [aria-selected="true"]');
+  if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
+Ground.init();
 window.addEventListener('hashchange', route);
 route();

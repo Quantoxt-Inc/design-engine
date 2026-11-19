@@ -1,0 +1,119 @@
+# Studio design system — measurement lab / specimen plates
+
+The studio is an instrument that measures other people's design. The chrome must
+not colour your judgement, so the UI is near-neutral and every number is set in
+mono. Later phases follow this file; do not restyle per view.
+
+## Grounds
+
+Two designed grounds, light and dark, toggled in the top bar (persisted,
+OS default first). Neither is an inversion of the other.
+
+| token | light | dark |
+|---|---|---|
+| `--ground` (page) | `#fafafa` | `#141414` |
+| `--plate` (surface) | `#ffffff` | `#1e1e1e` |
+| `--ink` | `#1a1a1a` | `#ededed` |
+| `--muted` (secondary) | `#616161` | `#a3a3a3` |
+| `--hairline` | `#e0e0e0` | `#2e2e2e` |
+| `--hairline-strong` | `#c9c9c9` | `#4a4a4a` |
+
+One signal colour only, for live/running state and focus:
+`--signal` `#c2410c` (light) / `#ff7a45` (dark). Text on signal uses
+`--signal-ink`. Status: `--ok` green, `--bad` red (both grounds AA).
+
+Radius is 3 px everywhere. Borders are 1 px hairlines; no shadows, glows or
+gradients for decoration (shadows appear only *inside* specimen boxes when a
+measured shadow is being demonstrated).
+
+## Type
+
+- Grotesk: **Space Grotesk** 400/500/700 (`studio/fonts/spacegrotesk-latin.woff2`,
+  OFL). UI voice, headings, body. Display never exceeds 28 px; body 15 px/1.5.
+- Mono: **IBM Plex Mono** 400/500/600 (`studio/fonts/ibmplexmono-*.woff2`,
+  OFL). Every number, caption, label, log, code. Tabular figures everywhere
+  (`font-variant-numeric: tabular-nums` on body).
+- No Inter/Roboto/system-ui defaults. If a view needs the *site's* voice, say
+  so in a note (phase 3 brings the downloaded faces); never fake it with a
+  lookalike.
+
+## Plate anatomy
+
+Every piece of evidence is a numbered plate:
+
+```
+┌ plate ─────────────────────────┐
+│ content (screenshot, swatch,   │
+│ specimen, table)               │
+├────────────────────────────────┤ ← 1px hairline
+│ Fig. N · site · view │ caption │ ← mono 11.5px, muted;
+│                                 │ right side holds the key measure
+└────────────────────────────────┘
+```
+
+- `Fig. N` numbering restarts per page load, in document order.
+- The caption carries the load-bearing fact in one line: dimensions and tile
+  count for shots; hex/oklch/share for colours; size-per-width for type.
+- Cards on the home page are plates too (thumbnail + meta table + caption).
+
+## Annotation rules
+
+Annotation is the ornament. Allowed, in this order of preference:
+
+1. **Ruler** along the top of every full-page screenshot: px ticks (every
+   100 image-px, labels every 500). Ticks scale with the image, never the
+   viewport.
+2. **Crosshair + readout** on screenshot hover: 1 px signal lines and an
+   `x, y px` chip in image pixels. Hidden until hover; never on touch.
+3. **Bars** for spacing histograms (ink bars on neutral, value labels below).
+4. **Real boxes** for radii and shadows: render the radius/border/shadow on a
+   neutral box at true px. No diagrams *of* a shadow; show the shadow.
+5. **Highlight rectangles** on the screenshot for colour usage (signal stroke,
+   8 px in image space, list capped at 60 boxes).
+
+Never: arrows, glow halos, gradient text, emoji as icons, section numbers,
+kickters/eyebrows, metric-hero headers.
+
+## Motion & state
+
+- One quiet moment: plates rise 3 px / 180 ms on insert, then still.
+- `prefers-reduced-motion: reduce` disables all of it (including the live dot).
+- Focus is always visible: 2 px signal outline, 2 px offset.
+- Live/running state is the only pulse (1.2 s dot). Nothing else blinks.
+- Errors and failures are red text, never red grounds.
+
+## Accessibility & browser surfaces
+
+- Body and secondary text meet AA on both grounds (body 16.67:1 / 15.74:1;
+  secondary `#616161` on `#fafafa` = 5.93:1, `#a3a3a3` on `#141414` = 7.30:1;
+  signal 4.96:1 / 7.12:1; ok/bad pairs ≥ 4.5:1).
+- All tabs and toggles are real buttons/links, keyboard reachable, `aria-selected`
+  where applicable. Canvas-free: rulers and highlights are DOM/SVG.
+- Browser chrome is themed: `::selection` uses the signal colour, scrollbars
+  are thin neutral, numerals are tabular everywhere.
+
+## What each view must show (phase 1+2 scope)
+
+- `#/` — capture cards (thumbnail plate, settled/stage badges, key counts),
+  capture form (URL only; later phases enable their fields, disabled + labelled
+  until then).
+- `#/site/:site` — width tabs, screenshot plate with ruler + crosshair,
+  rendered `report.md`, failures highlighted, evidence list.
+- `#/site/:site/colors` — swatches on neutral ground (judge both grounds via
+  the toggle), hex/oklch/share/uses/var-name, click-to-highlight on the shot,
+  contrast-pair table.
+- `#/site/:site/type` — specimens in the studio grotesk (labelled as such),
+  sizes per width, scale ratio, fluid fits.
+- `#/site/:site/layout` — annotated spacing histogram, radii/borders/shadows
+  as real boxes, breakpoints ranked, containers, gutters, effects.
+- `#/site/:site/components` — primary component cards with crops, variant
+  lists, linked hover/focus/active diffs; minor clusters in `<details>`.
+
+## Files
+
+- `studio/index.html` — shell: topbar (wordmark, flash, ground toggle), `#app`.
+- `studio/style.css` — the whole system above. No other CSS files.
+- `studio/app.mjs` — hash routes, plates, ruler + crosshair, run streaming.
+- `studio/fonts/` — vendored woff2 + OFL licence texts. Never a CDN, never a
+  captured font in the chrome.
+- `studio/DESIGN.md` — this file.

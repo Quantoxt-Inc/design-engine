@@ -2,6 +2,10 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-19 · S1 done (builder, one commit; awaiting owner verdict on taste)
+
+Rebuilt the whole studio as measurement lab / specimen plates in the owner's Brave via browse, look-and-fix loop over every view: neutral true-grey grounds + one signal colour, Space Grotesk + IBM Plex Mono vendored with OFL licences, Fig. plates with mono captions, rulers + crosshair + px readouts, annotated spacing bars, shadow boxes, colour/type/layout/components views for all 3 sites. 67 screenshots in `_internal/studio-design/` (every view × 3 sites × light/dark × 1440/390 + crosshair proof), each reviewed; fixes applied during the loop (thumbnail caps, pluralisation, colour→colour wording, labelled histogram bars, zero-line, 390 topbar, active-tab scroll, dead Cancel button). `studio/DESIGN.md` written (tokens, plate anatomy, annotation rules, per-view spec). `npm test` 19/19 (incl. new font-serving assert).
+
 ## 2026-11-19 · F26 (reopened) fixed
 
 Rewrote `tokens/dark/dark-class.expected.json` by hand to only the values the fixtures were built to contain

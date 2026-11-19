@@ -85,4 +85,8 @@ test('studio routes serve the sample capture and block traversal', async (t) => 
   // UI shell serves; nothing else in studio/ is reachable.
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.equal(await (await fetch(`${base}/package.json`)).status, 404);
+  // Vendored fonts serve with the right type.
+  const font = await fetch(`${base}/fonts/spacegrotesk-latin.woff2`);
+  assert.equal(font.status, 200);
+  assert.match(font.headers.get('content-type') || '', /font\/woff2/);
 }, { timeout: 60000 });

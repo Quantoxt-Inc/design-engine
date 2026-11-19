@@ -3,6 +3,18 @@
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
 
+## 2026-11-19 · F31 fixed (builder, small commit)
+
+Replaced the regex blocklist with a tolerant tokenizer + element/attribute
+allowlist (`sanitizeSvg`): only known shape/paint/structure elements survive;
+`script`/`style`/`foreignObject`/SMIL/active-content subtrees are dropped
+(`a` + unknown elements unwrap); loose text outside text elements is
+dropped; `href`/`src` must be `#id` or `data:image/(png|jpeg|webp)`,
+`filter`/`clip-path`/`mask`/`marker-*` must be `none` or `url(#id)`;
+`style` and every `on*` are gone by construction. Pass runs to fixpoint
+(max 5). All 5 overseer probes added as test cases, plus stability and
+external-vs-local ref assertions. Full suite green (29/29).
+
 ## 2026-11-19 · Phase 3 reviewed (overseer)
 
 Accepted on builder evidence (`npm test` 27/27 re-run here, pass). F28/F29/F30 accepted. Download rule holds

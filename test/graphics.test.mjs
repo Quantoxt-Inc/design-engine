@@ -110,6 +110,32 @@ test('sanitizeSvg strips script, handlers, foreignObject, js: urls', () => {
   assert.equal((already.match(/xmlns/g) || []).length, 1, 'xmlns not doubled');
 });
 
+test('F31: allowlist sanitizer kills the 5 overseer probes', () => {
+  const probes = [
+    '<svg><script/>alert(1)</svg>', // self-closing script + loose text
+    '<svg><script>alert(1)</svg>', // unclosed script
+    '<svg><a href=" \t&#106;avascript:alert(1)"><path d="M0 0h1v1H0z"/></a></svg>', // spaced/entity href
+    '<svg><set attributeName="href" to="javascript:alert(1)"/><animate attributeName="x" values="0;1"/></svg>', // SMIL setters
+    '<svg><scr<script></script>ipt>alert(1)</svg>', // nested tag trick
+  ];
+  for (const [i, p] of probes.entries()) {
+    const clean = sanitizeSvg(p);
+    assert.ok(!/script/i.test(clean.replace(/xmlns[^"]*"[^"]*"/g, '')), `probe ${i + 1} keeps script: ${clean}`);
+    assert.ok(!/javascript:/i.test(clean), `probe ${i + 1} keeps js url: ${clean}`);
+    assert.ok(!/<set[\s/>]/i.test(clean) && !/<animate/i.test(clean), `probe ${i + 1} keeps SMIL: ${clean}`);
+    assert.ok(!/alert\(1\)/.test(clean), `probe ${i + 1} keeps payload text: ${clean}`);
+  }
+  // Geometry and paint survive; output is a fixpoint.
+  const good = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14" stroke-width="2"/><text x="1" y="2" font-size="9">Hi</text></svg>';
+  const once = sanitizeSvg(good);
+  assert.ok(/<path/.test(once) && /<text/.test(once) && /Hi/.test(once), `legit content survives: ${once}`);
+  assert.equal(sanitizeSvg(once), once, 'sanitize output is stable');
+  // External refs die, local + image data refs live.
+  const refs = sanitizeSvg('<svg><use href="https://evil/x.svg#y"/><use href="#ok"/><image href="http://evil/x.png"/><image href="data:image/png;base64,iVBORw0KGgo="/></svg>');
+  assert.ok(!/evil/.test(refs), `external refs survive: ${refs}`);
+  assert.ok(/href="#ok"/.test(refs) && /data:image\/png;base64/.test(refs), `local refs survive: ${refs}`);
+});
+
 test('resolveUses inlines sprite symbols before deduping', () => {
   const symbols = { ic: '<path d="M5 12h14"/>' };
   const a = resolveUses('<svg><use href="#ic"/></svg>', symbols);

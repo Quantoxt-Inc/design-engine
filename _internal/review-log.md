@@ -2,6 +2,12 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-19 · phase 1 fixes (builder)
+
+- **F24 · fixed.** `lib/tokens/themes.mjs`: `detectThemeToggles` finds `.dark` / `[data-theme|data-mode|data-color-scheme]` selectors in stylesheet text; `captureDarkSnapshot` (shared by pipeline, tests, gen-expected) emulates the media feature, applies the toggles on `<html>`, snapshots, restores. `fixtures/dark-class.html` has no `@media` block, so only the class path can darken it — its test asserts `schemes: light,dark` plus the `--bg` flip pair.
+- **F25 · fixed.** Picked the plan's files: `fixtures/tokens.expected.json`, `dark.expected.json`, `dark-class.expected.json` (new), plus `states.expected.json` / `components.expected.json` for phase 2. Tests compare the full extractor output (minus `captured_at`) with `deepEqual`; `scripts/gen-expected.mjs` regenerates them (review the diff, never bless blindly). Granular inline asserts removed in favour of the files.
+- Phase 1 Progress row set to done per overseer verdict.
+
 ## 2026-11-18 · phase 0 fixes (builder, awaiting re-review)
 
 All F14–F23 addressed in code, pushed; CI green; all 3 sites captured and screenshots viewed.
@@ -86,6 +92,22 @@ in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js`
 - F11 fixed: `.github/workflows/ci.yml` has a guard step that fails on any tracked `out/**` path or font file outside `fixtures/`. Verified locally: `git ls-files` shows neither.
 - F13 fixed: phase 0 row in `06-build-plan.md` no longer lists `lib/browser.mjs` twice.
 - Phase 0 built and committed. `npm test`: 4/4 pass. Manual `capture` on fixtures (tall: 1440x30264, 34 tiles, settled) and on dusk.bot (settled, 13 tiles, 348 animations, 14 stylesheets). Clean-Ubuntu CI proof pending first Actions run.
+
+## 2026-11-19 · phase 1 spot-check · verdict: pass (owner rule: builder's test evidence accepted)
+
+Fixture tests are exact (`deepEqual`, no tolerances loosened); hidden colours checked absent. Two gaps, fix during phase 2:
+
+**F24 · medium · open · theme-class dark mode not captured.** `02-tokens.md` says re-run under `prefers-color-scheme: dark`
+**and under any theme toggle class**. `lib/capture.mjs:180` only emulates the media feature; nothing toggles `.dark` /
+`[data-theme=dark]` / `[data-mode]`, although `fixtures/dark.html` defines a `.dark` block that no test exercises.
+Many sites (Tailwind `dark:` class, next-themes) only switch by class. Fix: detect theme selectors in stylesheet text
+(`.dark`, `[data-theme=…]`, `[data-mode=…]`, `[data-color-scheme=…]`), apply the one found on `html` on the live page,
+snapshot, restore; add a test on `dark.html` with the media query removed so only the class path can pass.
+
+**F25 · trivial · open.** `06-build-plan.md` says each fixture has `<name>.expected.json`; expectations live inline in
+`test/tokens.test.mjs` instead. Either move them out or change the plan line; don't keep both stories.
+
+---
 
 ## Needs owner decision
 

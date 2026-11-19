@@ -1,0 +1,69 @@
+{
+  "states": {
+    "#cta": {
+      "tag": "button",
+      "selector": "#cta",
+      "text": "Click",
+      "hover": {
+        "background-color": [
+          "rgb(255, 92, 0)",
+          "rgb(224, 78, 0)"
+        ]
+      },
+      "focus": {
+        "outline-color": [
+          "rgb(255, 255, 255)",
+          "rgb(11, 11, 15)"
+        ],
+        "outline-width": [
+          "3px",
+          "2px"
+        ],
+        "outline-style": [
+          "none",
+          "solid"
+        ]
+      },
+      "active": {
+        "background-color": [
+          "rgb(255, 92, 0)",
+          "rgb(204, 68, 0)"
+        ]
+      },
+      "transition": "background-color 0.15s ease"
+    },
+    "a.navlink": {
+      "tag": "a",
+      "selector": "a.navlink",
+      "text": "Docs",
+      "hover": {
+        "color": [
+          "rgb(11, 11, 15)",
+          "rgb(255, 92, 0)"
+        ],
+        "text-decoration-color": [
+          "rgb(11, 11, 15)",
+          "rgb(255, 92, 0)"
+        ]
+      }
+    },
+    "#email": {
+      "tag": "input",
+      "selector": "#email",
+      "disabled": {
+        "color": [
+          "rgb(0, 0, 0)",
+          "rgb(119, 119, 119)"
+        ],
+        "background-color": [
+          "rgb(255, 255, 255)",
+          "rgb(240, 240, 240)"
+        ],
+        "caret-color": [
+          "rgb(0, 0, 0)",
+          "rgb(119, 119, 119)"
+        ]
+      }
+    }
+  }
+}

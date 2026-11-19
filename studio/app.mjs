@@ -127,6 +127,7 @@ async function viewSite(site) {
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
   const tabs = tokens && tokens.colors ? ' | <a href="#/site/' + esc(site) + '/colors">colors</a> | <a href="#/site/' + esc(site) + '/type">type</a> | <a href="#/site/' + esc(site) + '/layout">layout</a>' : '';
+  if (tokens && tokens.components) tabs += ' | <a href="#/site/' + esc(site) + '/components">components</a>';
   app.innerHTML = `
     <h1>${esc(site)}</h1>
     <p>${badges(ov)} <a href="#/run/${esc(site)}">re-capture</a>${tabs}</p>
@@ -147,7 +148,21 @@ async function viewTokens(site, which) {
   let tokens;
   try { tokens = await api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('tokens.json')}`); }
   catch (e) { app.innerHTML = `<p class="bad">no tokens yet for ${esc(site)} (${esc(e.message)})</p><p><a href="#/site/${esc(site)}">back</a></p>`; return; }
-  const nav = `<p><a href="#/site/${esc(site)}">overview</a> | <a href="#/site/${esc(site)}/colors">colors</a> | <a href="#/site/${esc(site)}/type">type</a> | <a href="#/site/${esc(site)}/layout">layout</a></p>`;
+  const nav = `<p><a href="#/site/${esc(site)}">overview</a> | <a href="#/site/${esc(site)}/colors">colors</a> | <a href="#/site/${esc(site)}/type">type</a> | <a href="#/site/${esc(site)}/layout">layout</a> | <a href="#/site/${esc(site)}/components">components</a></p>`;
+  if (which === 'components') {
+    const comps = tokens.components || [];
+    const states = tokens.states || {};
+    app.innerHTML = `<h1>${esc(site)} · components</h1>${nav}
+      <p>${comps.length} components (${comps.filter((c) => c.count > 1).length} repeated, ${comps.filter((c) => c.count === 1).length} single)</p>
+      ${(comps || []).map((c) => `
+        <div class="card">
+          ${c.crop ? `<img loading="lazy" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">` : '<p><small>no crop</small></p>'}
+          <p><b>${esc(c.name)}</b> <code>${esc(c.id)}</code> ×${c.count}${c.variants?.length > 1 ? ` · ${c.variants.length} variants` : ''}</p>
+          ${c.states && states[c.states] ? `<p><small>states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'nodeIndex', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` (${esc(states[c.states].transition)})` : ''}</small></p>` : ''}
+          ${c.variants?.length > 1 ? `<p><small>variants: ${c.variants.map((v) => `${v.colors.join('/') || 'noted'} ×${v.count}`).join(' · ')}</small></p>` : ''}
+        </div>`).join('')}`;
+    return;
+  }
   if (which === 'colors') {
     app.innerHTML = `<h1>${esc(site)} · colors</h1>${nav}
       <div class="cards">${(tokens.colors || []).map((c) => `
@@ -204,7 +219,7 @@ function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
-  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) return viewRun(decodeURIComponent(run[1]));
   if (sub) return viewTokens(decodeURIComponent(sub[1]), sub[2]);

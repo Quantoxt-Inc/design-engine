@@ -4,12 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPage } from '../lib/browser.mjs';
+import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { snapshotAndStitch } from '../lib/tokens/align.mjs';
 import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
 import { extractTokens } from '../lib/tokens/index.mjs';
 import { extractStates } from '../lib/tokens/states.mjs';
 import { buildMotion, parseEasing, splitTransform, tracksFromKeyframes, waapiTracks, moversFromLog, scrollEnterCandidates } from '../lib/motion/index.mjs';
 import { mergeKeyframes, keyframesInSheet } from '../lib/motion/keyframes.mjs';
+import { probeClickSafe, hitTestClick } from '../lib/motion/triggers.mjs';
 import { assertSubset } from './helpers/assert.mjs';
 import { serve } from './helpers/server.mjs';
 
@@ -150,3 +152,36 @@ test('motion.html matches hand-written motion.expected.json (subset)', async () 
     await new Promise((resolve) => server.close(resolve));
   }
 }, { timeout: 240000 });
+
+// ---- F33: mouse events use viewport coordinates, hit-tested ----
+
+test('motion-click.html: below-fold tab hit; link-centre carousel + typeless form button skipped (F33)', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/motion-click.html`, { kind: 'live' });
+  try {
+    await handle.page.setViewportSize({ width: 1440, height: 900 });
+    await new Promise((r) => setTimeout(r, 500));
+    const rows = await captureSnapshotTable(handle.cdp);
+    const byBid = new Map(rows.map((r) => [r.backendNodeId, r]));
+    const seen = new Set(handle.state.animEvents.filter((e) => e.ev === 'started').map((e) => e.id));
+    const notes = [];
+    const found = await probeClickSafe(handle, rows, seen, notes);
+    const hit = new Set(found.map((f) => byBid.get(f.anim?.source?.backendNodeId)?.attrs?.id));
+    // Both tabs clicked: the below-fold one proves scroll-into-view plus
+    // viewport-coordinate conversion (document coords would miss).
+    assert.ok(hit.has('tab-top'), 'top tab clicked');
+    assert.ok(hit.has('tab-below'), 'below-fold tab clicked after scroll into view');
+    assert.ok(!hit.has('car') && !hit.has('formbtn'), 'carousel + form button never clicked');
+    assert.ok(notes.some((n) => /link at point/.test(n)), 'carousel skipped: link at centre');
+    assert.ok(notes.some((n) => /typeless button in form/.test(n)), 'form button skipped: submit');
+    // No navigation escaped the fixture.
+    assert.ok(handle.page.url().includes('motion-click.html'), 'page never navigated');
+    // Direct hit-test on a covered point.
+    const carRow = rows.find((r) => r.attrs?.id === 'car');
+    const v = await hitTestClick(handle.page, carRow, 300, 100);
+    assert.equal(v.safe, false);
+  } finally {
+    await handle.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}, { timeout: 120000 });

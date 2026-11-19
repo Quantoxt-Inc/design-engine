@@ -533,32 +533,49 @@ async function viewMotion(site, nav) {
     if (t.type === 'click') return 'click';
     return esc(t.type || 'unknown');
   };
-  const maxT = Math.max(0.001, ...anims.map((a) => (a.delay || 0) + (a.duration || 0)));
+  const effDur = (a) => (a.sampledMs ? a.sampledMs / 1000 : a.duration) || 0;
+  const maxT = Math.max(0.001, ...anims.map((a) => (a.delay || 0) + effDur(a)));
   const bar = (a) => {
-    const d = a.duration || 0, dl = a.delay || 0;
+    const d = effDur(a), dl = a.delay || 0;
     if (!d) return '<span class="mono muted">—</span>';
     const l = (dl / maxT * 100).toFixed(1), w = Math.max(2, d / maxT * 100).toFixed(1);
-    return `<span class="tlbar" title="delay ${dl}s · duration ${d}s"><i style="left:${l}%;width:${w}%"></i></span>`;
+    return `<span class="tlbar" title="delay ${dl}s · duration ${d}s${a.sampledMs ? ` · fitted window of ${a.duration}s loop` : ''}"><i style="left:${l}%;width:${w}%"></i></span>`;
   };
-  const easeSvg = (e) => {
-    const p = e?.p;
-    if (!Array.isArray(p) || p.length !== 4) return `<span class="mono muted">${esc(e?.type || '?')}</span>`;
-    const [x1, y1, x2, y2] = p;
-    const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24;
-      // cubic-bezier sample (CSS definition, y = progress)
-      const mt = 1 - t;
-      const x = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
-      const y = 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t;
-      pts.push(`${(x * 60).toFixed(1)},${(40 - y * 40).toFixed(1)}`);
+  const easeSvg = (decl, e) => {
+    const curve = (p) => {
+      const [x1, y1, x2, y2] = p;
+      const pts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        // cubic-bezier sample (CSS definition, y = progress)
+        const mt = 1 - t;
+        const x = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
+        const y = 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t;
+        pts.push(`${(x * 60).toFixed(1)},${(40 - y * 40).toFixed(1)}`);
+      }
+      return pts.join(' ');
+    };
+    const fp = e?.p, dp = decl?.p;
+    if (Array.isArray(fp) && fp.length === 4) {
+      const fit = `<polyline points="${curve(fp)}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+      const dec = (Array.isArray(dp) && dp.length === 4 && dp.join() !== fp.join())
+        ? `<polyline points="${curve(dp)}" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 2" opacity="0.55"/>` : '';
+      const err = (e?.err != null) ? `<div class="mono muted" style="font-size:10px">fitted err ${e.err}</div>` : '';
+      return `<svg class="easeplot" viewBox="0 0 60 40" role="img" aria-label="fitted vs declared easing curve">${dec}${fit}</svg>${err}`;
     }
-    return `<svg class="easeplot" viewBox="0 0 60 40" role="img" aria-label="easing curve"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+    if (e?.type === 'spring') return `<span class="mono">spring k=${e.k} d=${e.d}</span><div class="mono muted" style="font-size:10px">fitted err ${e.err ?? '?'}</div>`;
+    if (e?.type === 'steps') return `<span class="mono">steps(${e.steps})</span><div class="mono muted" style="font-size:10px">err ${e.err ?? 0}</div>`;
+    if (e?.type === 'linear' && Array.isArray(e.points)) return `<span class="mono muted">linear() · ${e.points.length} pts · err ${e.err ?? '?'}</span>`;
+    if (Array.isArray(dp) && dp.length === 4) return `<svg class="easeplot" viewBox="0 0 60 40" role="img" aria-label="declared easing curve"><polyline points="${curve(dp)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mono muted" style="font-size:10px">declared-only</div>`;
+    return `<span class="mono muted">${esc(e?.type || decl?.type || '?')}</span>`;
   };
-  const kfTable = (a) => (a.tracks || []).map((t) => `
+  const kfTable = (a) => (a.tracks || []).map((t) => {
+    const segs = t.segments ? t.segments.map((s) => `[${s.from}–${s.to}] ${s.easing?.type === 'cubic-bezier' ? `cubic-bezier(${s.easing.p.join(', ')})` : esc(s.easing?.type || '?')} err ${s.easing?.err ?? '?'}`).join('<br>') : '';
+    return `
     <tr><th>${esc(t.prop)}${t.unit ? ` (${esc(t.unit)})` : ''}</th>
     <td class="mono">${t.keys.map((k) => `[${k[0]}, ${typeof k[1] === 'number' ? k[1] : esc(k[1])}]`).join(' ')}</td>
-    <td>${easeSvg(t.easing)}<div class="mono muted" style="font-size:10px">declared</div></td></tr>`).join('');
+    <td>${easeSvg(t.declared, t.easing)}${segs ? `<div class="mono muted" style="font-size:10px">${segs}</div>` : ''}<div class="mono muted" style="font-size:10px">timing ${esc(a.timing || 'declared-only')}</div></td></tr>`;
+  }).join('');
   app.innerHTML = `<h1>${esc(site)} · motion</h1>${nav}
     <p class="lede">${anims.length} animations · ${(mo.scroll_linked || []).length} scroll-linked · keyframes ${(mo.keyframes?.used || []).length} used / ${(mo.keyframes?.unused || []).length} unused · reduced motion ${mo.global?.reduced_motion_respected ? 'respected' : 'no observable change'}.</p>
     ${[...groups.entries()].map(([t, list]) => `
@@ -568,6 +585,8 @@ async function viewMotion(site, nav) {
       <div class="mrow">
         <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${(a.targets || []).map((x) => esc(x.selector)).join(', ') || 'no target'}${a.count > 1 ? ` · ×${a.count}` : ''}${a.stagger ? ` · stagger ${a.stagger.each}s ${a.stagger.order}` : ''}</span></p>
         <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${a.delay ?? 0}s · dur ${a.duration ?? '—'}s</span>${bar(a)}</div>
+        ${a.stagger ? `<div class="mono muted" style="font-size:10.5px">stagger each ${a.stagger.each}s ×${a.stagger.count ?? '?'} ${esc(a.stagger.order || '')} from ${esc(a.stagger.from || '?')}${a.stagger.verified ? ` · verified ${esc(a.stagger.verified)}` : ''}</div>` : ''}
+        ${a.frames ? `<div style="margin:6px 0"><img src="${esc(`/api/sites/${site}/file?path=${encodeURIComponent(a.frames)}`)}" alt="frame sheet for ${esc(a.id)}" style="max-width:100%;border:1px solid var(--line)" loading="lazy"></div>` : ''}
         ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : '<p class="mono muted" style="font-size:11px">no keyframe tracks (JS-sampled — see motion.json samples)</p>'}
       </div>`).join('')}
     </div>${fig(`${site} · ${t}`, `${list.length} animation(s) with declared easing`)}</figure>`).join('')}
@@ -580,6 +599,7 @@ async function viewMotion(site, nav) {
         <label class="mono" style="font-size:12px">animation <select id="moreplay-sel">${anims.map((a, i) => `<option value="${i}">${esc(a.id)}</option>`).join('')}</select></label>
         <button type="button" id="moreplay-play" class="btn">play</button>
         <label class="mono" style="font-size:12px">speed <input type="range" id="moreplay-speed" min="0.1" max="1" step="0.1" value="1" style="width:110px;vertical-align:middle"> <span id="moreplay-speedv">1×</span></label>
+        <label class="mono" style="font-size:12px">scrub <input type="range" id="moreplay-scrub" min="0" max="1000" step="1" value="0" style="width:140px;vertical-align:middle"></label>
       </div>
       <div class="replaystage"><div id="moreplay-box"></div></div>
       <p class="mono muted" id="moreplay-meta" style="font-size:11px"></p>
@@ -608,6 +628,16 @@ async function viewMotion(site, nav) {
       }
     }
     const kfs = [...byOff.values()].sort((x, y) => x.offset - y.offset);
+    // Per-segment fitted easing on the keyframe that opens each interval
+    // (WAAPI keyframe easing applies to the interval after the keyframe).
+    const segOf = (t) => t.segments || [{ from: 0, to: 1, easing: t.easing }];
+    for (const k of kfs) {
+      const easings = (a.tracks || []).map((t) => {
+        const s = segOf(t).find((sg) => Math.abs(sg.from - k.offset) < 1e-9);
+        return s ? easeStr(a, { easing: s.easing }) : null;
+      }).filter(Boolean);
+      if (easings.length) k.easing = easings[0];
+    }
     for (const k of kfs) {
       if (k._tr) {
         const tr = [];
@@ -621,14 +651,20 @@ async function viewMotion(site, nav) {
     }
     return kfs;
   };
-  const easeStr = (a) => {
-    const e = a.tracks?.[0]?.easing;
+  const easeStr = (a, track) => {
+    const e = track?.easing || a.tracks?.[0]?.easing;
     if (e?.type === 'cubic-bezier' && Array.isArray(e.p)) return `cubic-bezier(${e.p.join(', ')})`;
-    if (e?.type === 'steps') return `steps(${e.steps || 2})`;
+    if (e?.type === 'steps') return `steps(${e.steps || 2}${e.jump && e.jump !== 'end' ? `, ${e.jump}` : ''})`;
     return 'linear';
   };
   const describe = (a) => {
-    meta.textContent = `${a.id} · delay ${a.delay || 0}s · duration ${a.duration ?? '—'}s · iterations ${a.iterations ?? 1} · easing ${easeStr(a)} (declared)`;
+    const t0 = a.tracks?.[0];
+    const e = t0?.easing, d = t0?.declared;
+    const fit = e?.type === 'cubic-bezier' && Array.isArray(e.p) ? `cubic-bezier(${e.p.join(', ')})` : (e?.type || '?');
+    const dec = d?.type === 'cubic-bezier' && Array.isArray(d.p) ? `cubic-bezier(${d.p.join(', ')})` : (d?.type || '—');
+    const dur = effDur(a);
+    const durNote = a.sampledMs ? `${dur}s fitted window of ${a.duration}s loop` : `${a.duration ?? '—'}s`;
+    meta.textContent = `${a.id} · delay ${a.delay || 0}s · duration ${durNote} · iterations ${a.iterations ?? 1} · fitted ${fit} (err ${e?.err ?? '?'}) vs declared ${dec} · timing ${a.timing || 'declared-only'}${a.frames ? ` · sheet ${a.frames}` : ''}`;
   };
   const stop = () => { try { player && player.cancel(); } catch {} player = null; playBtn.textContent = 'play'; };
   playBtn.addEventListener('click', () => {
@@ -637,7 +673,7 @@ async function viewMotion(site, nav) {
     const kfs = trackKfs(a);
     if (!kfs.length) { meta.textContent = `${a.id}: no keyframe tracks to replay`; return; }
     const it = a.iterations === 'infinite' ? 3 : (a.iterations || 1);
-    player = box.animate(kfs, { duration: (a.duration || 1) * 1000, delay: (a.delay || 0) * 1000, easing: easeStr(a), iterations: it, fill: 'both' });
+    player = box.animate(kfs, { duration: effDur(a) * 1000 || 1000, delay: (a.delay || 0) * 1000, easing: easeStr(a), iterations: it, fill: 'both' });
     player.playbackRate = Number(speed.value);
     playBtn.textContent = 'pause';
     try { player.finished.then(() => { player = null; playBtn.textContent = 'play'; }).catch(() => {}); } catch {}
@@ -645,6 +681,33 @@ async function viewMotion(site, nav) {
   });
   sel.addEventListener('change', () => { stop(); describe(anims[Number(sel.value)]); });
   speed.addEventListener('input', () => { speedv.textContent = `${Number(speed.value).toFixed(1)}×`; if (player) player.playbackRate = Number(speed.value); });
+  const scrub = document.getElementById('moreplay-scrub');
+  const scrubTick = () => {
+    if (!player || !scrub) return;
+    try {
+      const dur = effDur(anims[Number(sel.value)]) * 1000 || 1000;
+      scrub.value = String(Math.round((player.currentTime || 0) / dur * 1000));
+    } catch {}
+  };
+  let scrubRaf = 0;
+  const scrubLoop = () => { scrubTick(); if (player) scrubRaf = requestAnimationFrame(scrubLoop); };
+  scrub.addEventListener('input', () => {
+    const a = anims[Number(sel.value)];
+    const dur = effDur(a) * 1000 || 1000;
+    const t = Number(scrub.value) / 1000 * dur;
+    if (player) { try { player.currentTime = t; } catch {} }
+    else {
+      // No player yet: start paused at the scrub position (replay from fitted tracks).
+      const kfs = trackKfs(a);
+      if (!kfs.length) return;
+      const it = a.iterations === 'infinite' ? 3 : (a.iterations || 1);
+      player = box.animate(kfs, { duration: dur, delay: (a.delay || 0) * 1000, easing: easeStr(a, a.tracks?.[0]), iterations: it, fill: 'both' });
+      try { player.pause(); player.currentTime = t; } catch {}
+      player.playbackRate = Number(speed.value);
+      playBtn.textContent = 'pause';
+      scrubRaf = requestAnimationFrame(scrubLoop);
+    }
+  });
   describe(anims[0]);
 }
 

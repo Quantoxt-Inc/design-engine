@@ -1,0 +1,10 @@
+{
+  "kf:rise:translateY": { "type": "cubic-bezier", "p": [0.16, 1, 0.3, 1] },
+  "kf:rise:opacity": { "type": "cubic-bezier", "p": [0.16, 1, 0.3, 1] },
+  "kf:jump4:translateX": { "type": "steps", "steps": 4 },
+  "kf:pop:opacity": { "type": "cubic-bezier", "p": [0, 0, 0.58, 1] },
+  "kf:two:opacity:0-0.5": { "type": "cubic-bezier", "p": [0, 0, 1, 1] },
+  "kf:two:opacity:0.5-1": { "type": "cubic-bezier", "p": [0.42, 0, 1, 1] },
+  "raf:springbox": { "type": "spring", "k": 200, "d": 14 },
+  "kf:pop:stagger": { "each": 0.1, "count": 3, "order": "dom" }
+}

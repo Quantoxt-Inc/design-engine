@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>motion-fit fixture</title>
+<style>
+  html, body { margin: 0; background: #fff; font-family: sans-serif; }
+  @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  #rise { width: 100px; height: 40px; background: #ff5c00; animation: rise 1s cubic-bezier(0.16,1,0.3,1) both; }
+  @keyframes jump4 { from { transform: translateX(0); } to { transform: translateX(200px); } }
+  #stepper { width: 60px; height: 60px; background: #0b0b0f; animation: jump4 2s steps(4, end) both; }
+  .stagger { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; }
+  @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+  .stagger li { width: 40px; height: 40px; background: #1a7a2e; animation: pop 0.5s ease-out both; }
+  .stagger li:nth-child(2) { animation-delay: 0.1s; }
+  .stagger li:nth-child(3) { animation-delay: 0.2s; }
+  @keyframes two { 0% { opacity: 0; } 50% { opacity: 1; animation-timing-function: ease-in; } 100% { opacity: 0; } }
+  #two { width: 60px; height: 60px; background: #b4231d; animation: two 2s linear both; }
+  #springbox { width: 50px; height: 50px; background: #0b0b0f; }
+  /* Dedicated sim clock: a long linear animation whose currentTime the rAF
+     spring below reads as its time base. CSS animation clocks are the one
+     clock verified to advance monotonically under begin-frame control
+     (rAF timestamps advance irregularly, performance.now() is frozen).
+     0x0 so it never paints and is skipped by frame sheets. */
+  #desync { width: 0; height: 0; position: absolute; opacity: 0; animation: desync 1500ms linear infinite; }
+  @keyframes desync { from { opacity: 0; } to { opacity: 1; } }
+</style></head>
+<body>
+<div id="rise">rise</div>
+<div id="stepper"></div>
+<ul class="stagger"><li>a</li><li>b</li><li>c</li></ul>
+<div id="two"></div>
+<div id="springbox"></div>
+<div id="desync" aria-hidden="true"></div>
+<script>
+  // Closed-form damped spring, same model as MOTION DESIGN lib/motion.js
+  // spring(t,k,d). Known ground truth: the studio's playful preset,
+  // k=200, d=14 (z≈0.5, visible overshoot — near-critical systems like
+  // def 170/26 carry almost no damping information in the transient, so
+  // any estimator's d is ill-conditioned there; verified 7.7% bias).
+  // Uses rAF timestamps: no frames run before the capture pass, so t0 is
+  // captured on the first pass frame and every stamp after that shares the
+  // virtual epoch (see frames.mjs). Loops forever (restart each cycle) so
+  // a late deterministic capture still sees full cycles.
+  function spring(t, k, d) {
+    if (t <= 0) return 0;
+    var w0 = Math.sqrt(k), z = d / (2 * w0);
+    if (z < 1) {
+      var wd = w0 * Math.sqrt(1 - z * z);
+      return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + (z * w0 / wd) * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+  }
+  var box = document.getElementById('springbox');
+  var K = 200, D = 14, t0 = null, prevClk = 0;
+  window.__springTruth = { k: K, d: D };
+  function simNow() {
+    // The desync clock's currentTime: the same animation clock the capture
+    // pipeline samples for CSS fits (verified monotonic under begin-frame
+    // control; rAF timestamps advance irregularly and performance.now() is
+    // frozen). Falls back to the last good value if unlisted.
+    try {
+      var a = document.getElementById('desync').getAnimations({ subtree: false })[0];
+      if (a && a.currentTime != null) { prevClk = a.currentTime; return a.currentTime; }
+    } catch {}
+    return prevClk;
+  }
+  function frame() {
+    // Re-sync t0 on any clock jump (backward: wall→virtual epoch switch at
+    // pass start, when the declarative restart re-arms the clock at zero;
+    // forward past a cycle: normal loop restart).
+    var now = simNow();
+    if (t0 == null || now < t0 || (now - t0) > 1500) t0 = now;
+    var s = spring((now - t0) / 1000, K, D);
+    // Self-timestamped style: the recorder logs the style string verbatim,
+    // so the sample time (--de-t, same clock that computed s) travels WITH
+    // the value. Immune to cross-world rAF pairing error and observer
+    // batching (verified: tick-stamped pairing distorts the curve).
+    box.style.cssText = 'transform: scale(' + s + '); --de-t: ' + (now - t0);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body></html>

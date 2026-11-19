@@ -2,6 +2,52 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · Phase 5 builder close-out (F33/F34 fixed in this commit, F36 open)
+
+**F36 · high · open · treg capture died mid-run (browser tab closed).** Single
+capped run `timeout -k 10 300 node cli.mjs capture https://treg.to`: the tab
+died at the graphics stage (`page.evaluate: Target page, context or browser
+has been closed`), and every later stage ran against the dead target (states
+0 elements in 10 ms, motion 38 anims in 595 ms vs 111–478 before, frames 6
+fitted / 0 sheets). No leaked Chromium processes afterward; memory fine
+(9.4 GB free). Canvas-heavy page suspected (4 canvases). Per overseer:
+disclosed, not fixed in this phase.
+
+## 2026-11-19 23:50 · overseer, during phase 5 · build speed
+
+**F35 · high · open · `capture` ignores SIGTERM, so `timeout` can't stop it.** Seen live: `timeout 300 node cli.mjs capture
+https://treg.to` was still running 6 min later, with its headless shell alive. This is very likely the cause of the 5.3 h
+hang earlier today. Playwright's own SIGTERM handler tries a graceful browser close, which doesn't finish under
+begin-frame control. Fix: launch with `handleSIGTERM/handleSIGINT/handleSIGHUP: false`; `cli.mjs` installs its own
+handlers. On the signal, write what you have to report.md, SIGKILL every browser process you launched, then
+`process.exit(143)`, with a 5 s hard deadline. Add a whole-run budget too (`--budget`, default 240 s; stages past it are
+skipped and listed). Test: a fixture capture sent SIGTERM at 1 s exits within 6 s with no headless shell left. Until it's
+fixed, use `timeout -k 10 <n>`.
+
+**Process (owner, measured):** the Builder's 17 h breaks down as 5.3 h on one hung command, 3.6 h of live-site probing,
+1 h of sleep polling, and ~6 h of model time at 250–540k context. Speed rules are now in `AGENTS.md`. Each phase starts in
+a fresh Builder session.
+
+## 2026-11-19 · Phase 5 builder notes (F33/F34 closed in this commit)
+
+**F33 · fixed.** `lib/motion/triggers.mjs`: click/hover candidates are scrolled
+into view first (Lenis-aware `scrollIntoViewCenter`), document bounds are
+converted to viewport coordinates (`toViewport`), and every click candidate
+is hit-tested in-page (`hitTestClick` via `elementsFromPoint` — CDP
+`DOM.getNodeForLocation` wrongly reports "no node" once scrolled, verified).
+Skip on link/form-control between point and candidate; typeless `<button>` in
+a `<form>` is treated as submit (never clicked). Navigation listeners abort
+the pass. Fixture `fixtures/motion-click.html` + test in `test/motion.test.mjs`:
+below-fold tab hit, carousel-centre link and form button skipped, no
+navigation. Note: `:active` only engages after a prior hover move, and the
+press must be held briefly (instant press+release lands in one frame) —
+both handled in `probeClickSafe`.
+
+**F34 · fixed.** `waitForAnims` (event polling, caps 300–1500 ms) replaces all
+fixed sleeps in hover/focus/click/scroll-enter probes; `waitScrollSettle`
+polls scrollY until stable; `confirmScrollEnter` retests at most 6
+candidates bounded by the lowest candidate + one viewport. Live timings:
+dusk motion stage 70 s (was 481 s on treg in phase 4).
 
 
 

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/tokens.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/motion.test.mjs",
+    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/tokens.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/motion.test.mjs test/motion-fit.test.mjs",
     "doctor": "node cli.mjs doctor",
     "studio": "node studio.mjs"
   },

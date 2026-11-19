@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>motion click fixture</title>
+<style>
+  html, body { margin: 0; font-family: sans-serif; }
+  [role="tab"] { display: inline-block; padding: 12px 24px; background: #fff; border: 1px solid #0b0b0f; transition: background-color 0.2s ease; }
+  [role="tab"]:active { background-color: #ff5c00; }
+  .spacer { height: 2000px; }
+  .carousel { position: relative; width: 600px; height: 200px; background: #eee; }
+  .carousel a.center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #formbtn:active { background-color: #b4231d; }
+</style></head>
+<body>
+<div role="tablist">
+  <button role="tab" id="tab-top">Top tab</button>
+</div>
+<div class="spacer"></div>
+<div role="tablist">
+  <button role="tab" id="tab-below">Below-fold tab</button>
+</div>
+<div class="carousel" id="car">
+  <a class="center" href="https://example.com/">carousel link covers the centre</a>
+</div>
+<form action="https://example.com/submit">
+  <button role="tab" id="formbtn">Typeless button in form</button>
+</form>
+</body></html>

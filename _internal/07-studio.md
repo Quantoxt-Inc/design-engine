@@ -87,3 +87,37 @@ designs the whole studio once (shell + every existing view) and sets the system 
 All existing views redesigned to one system, documented in a short `studio/DESIGN.md` (tokens, type, plate anatomy,
 annotation rules) that later phases follow; screenshots of every view × 3 sites × light/dark in `_internal/studio-design/`;
 tests still pass. Overseer reviews the screenshots; the owner has the final word on taste.
+
+## S2 · Second design pass (owner verdict on S1, 2026-11-19, after phase 3)
+
+Owner: "looks good but not giving that unique vibe; the font is basic, other stuff needs fixing." S1 stays the base
+(neutral grounds, mono numbers, Fig. captions, light/dark); S2 makes it distinctive.
+
+**Type.** Main face: **Bricolage Grotesque** (variable, wght 300–700, wdth 75–100%), the motion studio's face. Copy
+`bricolage-latin.woff2`, `bricolage-latin-ext.woff2` and `OFL.txt` from `../MOTION DESIGN/studio/fonts/` into
+`studio/fonts/` (copy, never reference that folder). Use the width axis on purpose: condensed + heavy (wdth 75, wght 700)
+for site names, view titles and big figure numbers; normal width for text. Keep IBM Plex Mono for every number.
+Drop Space Grotesk.
+
+**Signature moves (what makes it ours):**
+- **Every capture's plate wears its own measurements.** On home, each site card shows the site's palette as a
+  proportional strip (by share), its top type sample in its own font (fonts from phase 3), and key numbers, not just a
+  screenshot. You recognise a site by its fingerprint.
+- **Big condensed figure numbers** in the left margin of plates, hairline rules, and dimension annotations
+  (W×H, gaps) drawn on crops and swatches.
+- **Rulers on screenshots** with section markers (index + bbox) in the margin of the overview.
+
+**View fixes:**
+- **Colour:** replace the card grid with (1) one full-width palette bar of all clusters, widths = share; (2) dense rows:
+  chip, hex, site var name, share %, and usage as a small stacked bar (text / surface / border / accent / shadow).
+  No raw px² numbers in the UI. Contrast pairs as real "Aa" tiles (fg on bg) with the WCAG ratio.
+- **Type:** each group rendered in the site's own downloaded font at its real size; the scale as a ladder (stacked
+  samples on baseline rules, size labels in mono); show the family once, hide fallback stacks behind a toggle.
+- **Components:** crops fitted with `object-fit: contain` on neutral ground, 1px outline with a W×H label, never
+  cover-cropped (the nav crop currently shows as an empty white box).
+- **Home:** remove the disabled "Later phases" fieldset; the capture form is one line (URL + button); options appear
+  only when they work.
+- **Overview:** ruler + section markers as above.
+
+**Done when:** every view redone and screenshotted (all 3 sites × light/dark × 1440/390) in `_internal/studio-design/s2-*`,
+`studio/DESIGN.md` updated, tests pass, and **the owner approves** in their browser.

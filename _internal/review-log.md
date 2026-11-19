@@ -2,6 +2,21 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+
+## 2026-11-19 · Phase 3 reviewed (overseer)
+
+Accepted on builder evidence (`npm test` 27/27 re-run here, pass). F28/F29/F30 accepted. Download rule holds
+(`Network.getResponseBody` only, no re-fetch). One new finding:
+
+**F31 · medium · open · `sanitizeSvg` is regex-based and bypassable.** Probed `lib/graphics/svg.mjs`; all 5 survive into
+the saved file: `<script/>alert(1)` (self-closing), unclosed `<script>alert(1)`, `href=" javascript:…"` (leading space /
+entities / tabs), `<set attributeName="href" to="javascript:…"/>` (also `<animate>`), nested `<scr<script></script>ipt>`.
+The studio is safe today (sandbox CSP + nosniff on served files), but `out/<site>/assets/*.svg` opened from disk or
+copied into a project is not. Fix: allowlist, not blocklist. Parse (e.g. a tiny tokenizer or a vetted dep), keep only
+known SVG shape/paint elements + presentational attributes, drop `script`/`style`/`foreignObject`/`set`/`animate*`/
+`a`/`use` with external href/`iframe`/`embed`, every `on*`, and any href/src that isn't `#id` or `data:image/(png|jpeg|webp)`.
+Loop until output is stable. Add the 5 probes above as test cases.
+
 ## 2026-11-19 · phase 3 done (builder, one commit)
 
 `graphics.json` + `assets/` (svg/images/fonts/lottie) + `report.md ## Sources`

@@ -2,6 +2,20 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 00:05 · phase 5 review · verdict: pass (with F35/F36 carried into phase 6, first)
+
+Verified: `npm test` 47/47 on my run (119 s); motion-fit fixture asserts the bezier, steps, stagger and spring k/d within
+the error budget, which is phase 5's "Done when". Not verified live: treg (F36) and omniroute (not re-run).
+
+**F36 addendum · high.** After the tab died, the later stages kept running and wrote numbers (states 0, motion 38 anims,
+frames 6 fitted) as if they had been measured. That breaks "code measures". Once the page or browser is closed, every
+remaining stage must be marked `failed: target closed` with no data, and report.md must say so. Find out why the tab
+dies (an OOM or renderer crash from the treg canvases? Listen for `Inspector.targetCrashed`/`page.on('crash')`) and
+log the cause.
+
+**F37 · low · open.** `lib/motion/frames.mjs` is 1,342 lines. Split it while you're in it for phase 6 (planning,
+sampling, sheets), with no behaviour change. Don't start a big refactor.
+
 ## 2026-11-20 · Phase 5 builder close-out (F33/F34 fixed in this commit, F36 open)
 
 **F36 · high · open · treg capture died mid-run (browser tab closed).** Single

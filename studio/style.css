@@ -398,6 +398,17 @@ ul.stages li:last-child { border-bottom: none; }
   .plate, .livedot.on { animation: none; }
 }
 
+/* ---- motion ---- */
+.mrow { padding: 10px 0; border-bottom: 1px dotted var(--hairline); }
+.mrow:last-child { border-bottom: none; }
+.tltrack { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; margin: 6px 0; }
+.tlbar { position: relative; display: block; height: 10px; background: var(--hairline); border-radius: 3px; }
+.tlbar i { position: absolute; top: 0; bottom: 0; background: var(--signal); border-radius: 3px; }
+.easeplot { width: 60px; height: 40px; color: var(--ink); }
+table.motionkf { margin: 6px 0 2px; }
+.replaystage { position: relative; height: 150px; border: 1px solid var(--hairline); border-radius: 3px; background: var(--ground); overflow: hidden; }
+#moreplay-box { position: absolute; left: 16px; top: 45px; width: 60px; height: 60px; background: var(--signal); border-radius: 3px; }
+
 @media (max-width: 640px) {
   main { padding: 18px 14px 64px; }
   h1 { font-size: 23px; }

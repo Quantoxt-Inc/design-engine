@@ -1,0 +1,152 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openPage } from '../lib/browser.mjs';
+import { snapshotAndStitch } from '../lib/tokens/align.mjs';
+import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
+import { extractTokens } from '../lib/tokens/index.mjs';
+import { extractStates } from '../lib/tokens/states.mjs';
+import { buildMotion, parseEasing, splitTransform, tracksFromKeyframes, waapiTracks, moversFromLog, scrollEnterCandidates } from '../lib/motion/index.mjs';
+import { mergeKeyframes, keyframesInSheet } from '../lib/motion/keyframes.mjs';
+import { assertSubset } from './helpers/assert.mjs';
+import { serve } from './helpers/server.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FIX = path.join(HERE, '..', 'fixtures');
+const expected = (name) => JSON.parse(fs.readFileSync(path.join(FIX, `${name}.expected.json`), 'utf8'));
+
+// ---- pure unit tests (no browser) ----
+
+test('parseEasing: keywords, cubic-bezier, steps, unknown', () => {
+  assert.deepEqual(parseEasing('ease-out'), { type: 'cubic-bezier', p: [0, 0, 0.58, 1], declared: true });
+  assert.deepEqual(parseEasing('linear'), { type: 'cubic-bezier', p: [0, 0, 1, 1], declared: true });
+  assert.deepEqual(parseEasing('cubic-bezier(0.1,0.2,0.3,0.4)'), { type: 'cubic-bezier', p: [0.1, 0.2, 0.3, 0.4], declared: true });
+  assert.deepEqual(parseEasing('steps(4, end)'), { type: 'steps', steps: 4, declared: true });
+  const u = parseEasing('wiggle(1)');
+  assert.equal(u.type, 'unknown');
+  assert.equal(u.declared, true);
+});
+
+test('splitTransform: authored functions split, never a matrix', () => {
+  assert.deepEqual(splitTransform('translateX(200px)'), { translateX: { n: 200, unit: 'px' } });
+  assert.deepEqual(splitTransform('scaleX(0)'), { scaleX: { n: 0, unit: null } });
+  assert.deepEqual(splitTransform('scale(2)'), { scaleX: { n: 2, unit: null }, scaleY: { n: 2, unit: null } });
+  assert.deepEqual(splitTransform('matrix(1, 0, 0, 1, 0, 0)'), {});
+});
+
+test('tracksFromKeyframes: per-keyframe easing preserved', () => {
+  const tracks = tracksFromKeyframes(
+    [{ at: 0, props: { transform: 'translateX(0)' }, easing: 'ease-in' }, { at: 1, props: { transform: 'translateX(200px)' }, easing: null }],
+    parseEasing('ease-out'),
+  );
+  assert.equal(tracks.length, 1);
+  assert.equal(tracks[0].prop, 'translateX');
+  assert.deepEqual(tracks[0].keys, [[0, 0], [1, 200]]);
+  assert.deepEqual(tracks[0].keyEasings, [[0, 'ease-in']]);
+});
+
+test('waapiTracks: null offsets spread evenly, meta keys skipped', () => {
+  const tracks = waapiTracks(
+    [{ offset: null, opacity: '0', composite: 'auto', computedOffset: 0 }, { offset: null, opacity: '1', computedOffset: 1 }],
+    'ease-out',
+  );
+  assert.equal(tracks.length, 1);
+  assert.deepEqual(tracks[0].keys, [[0, 0], [1, 1]]);
+});
+
+test('mergeKeyframes: cascade, shadowed, @media context, vendor duplicates', () => {
+  const css1 = '@keyframes a { from { opacity: 0; } to { opacity: 1; } } @media (min-width: 1px) { @keyframes b { from { opacity: 0; } to { opacity: 1; } } }';
+  const css2 = '@keyframes a { from { opacity: 0.5; } to { opacity: 1; } } @-webkit-keyframes v { from { opacity: 0; } to { opacity: 1; } }';
+  const { keyframes, shadowedCount } = mergeKeyframes([{ url: 'one.css', text: css1 }, { url: 'two.css', text: css2 }]);
+  const names = keyframes.map((k) => k.name).sort();
+  assert.deepEqual(names, ['a', 'b', 'v']);
+  assert.equal(shadowedCount, 1);
+  const a = keyframes.find((k) => k.name === 'a');
+  assert.equal(a.from, 'two.css');
+  assert.deepEqual(a.shadowed, ['one.css']);
+  assert.equal(keyframes.find((k) => k.name === 'b').context, '@media (min-width: 1px)');
+  assert.equal(keyframes.find((k) => k.name === 'v').vendor, 'webkit');
+  assert.ok(keyframesInSheet('nope { color: red; }').length === 0);
+});
+
+test('scrollEnterCandidates + moversFromLog: mining and rAF detection', () => {
+  const rows = [{ backendNodeId: 7, tag: 'div', attrs: { id: 'revealer' }, bounds: [0, 2039, 100, 100] }];
+  const log = [
+    { k: 'c', el: 1, tag: 'div', id: 'revealer', cls: 'reveal', v: 'reveal', o: '', sy: 0 },
+    { k: 'c', el: 1, tag: 'div', id: 'revealer', cls: 'reveal.on', v: 'reveal on', o: 'reveal', sy: 1349 },
+  ];
+  const cands = scrollEnterCandidates(log, rows);
+  assert.equal(cands.length, 1);
+  assert.equal(cands[0].selector, '#revealer');
+  assert.equal(cands[0].added, 'on');
+  const t0 = 1000000;
+  const mlog = [];
+  for (let i = 0; i < 20; i++) mlog.push({ k: 's', el: 2, tag: 'div', id: 'mover', cls: '', v: `transform: translateX(${i * 10}px);`, t: i * 16, sy: 0 });
+  const movers = moversFromLog(mlog, t0, t0);
+  assert.equal(movers.length, 1);
+  assert.equal(movers[0].selector, '#mover');
+  assert.ok(movers[0].samples.length >= 10);
+});
+
+// ---- fixture test: full inventory on motion.html ----
+
+test('motion.html matches hand-written motion.expected.json (subset)', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/motion.html`, { kind: 'live', collectMotion: true });
+  try {
+    await handle.page.setViewportSize({ width: 1440, height: 900 });
+    await new Promise((r) => setTimeout(r, 2500));
+    const { rows } = await snapshotAndStitch(handle, `${process.env.TMPDIR || '/tmp'}/motion-fixture.png`);
+    const sheets = await collectStyleSheets(handle);
+    const tokens = extractTokens({
+      site: 'motion', capturedAt: 'x', widths: [1440],
+      rows1440: rows, rows768: [], rows375: [], rowsDark: null,
+      styleSheets: sheets, inlineVarUse: {}, computedVars: {}, darkVars: null,
+    });
+    const { states } = await extractStates(handle.cdp, handle.page, rows, sheets).catch(() => ({ states: {} }));
+    tokens.states = states;
+    const notes = [];
+    const { motion } = await buildMotion({
+      site: 'motion', handle, rows, baseTokens: tokens, styleSheets: sheets,
+      loadAt: handle.state.loadAt, notes,
+    });
+    assertSubset(motion, expected('motion'));
+
+    // Exact inventory by construction: 5 keyframe/waapi/raf load+loop + hover + scroll-enter.
+    const byId = Object.fromEntries(motion.animations.map((a) => [a.id, a]));
+    // Stagger: 3 siblings, declared delays 0/0.1/0.2.
+    assert.equal(byId['kf:pop'].count, 3);
+    assert.equal(byId['kf:pop'].stagger.each, 0.1);
+    assert.deepEqual(byId['kf:pop'].stagger.steps, [0.1, 0.2]);
+    // Loop detected via resolved infinite iterations.
+    assert.equal(byId['kf:drift'].trigger.type, 'loop');
+    assert.equal(byId['kf:drift'].trigger.period, 2);
+    // Scroll-enter confirmed by re-test at the 1200 step (±1 step).
+    assert.equal(byId['tr:opacity'].trigger.type, 'scroll-enter');
+    assert.ok(Math.abs(byId['tr:opacity'].trigger.at - 1200) <= 400, 'scroll-enter step');
+    assert.ok(Math.abs(byId['tr:opacity'].trigger.threshold - 0.93) <= 0.25, 'threshold');
+    assert.ok((byId['tr:opacity'].tracks || []).length > 0, 'scroll-enter has rest/on tracks');
+    // Scroll-linked value map: 5 fixed steps, 0 → 1 monotonic.
+    assert.equal(motion.scroll_linked.length, 1);
+    const map = motion.scroll_linked[0].map;
+    assert.ok(map.length >= 4, 'map has a point per scroll step');
+    assert.equal(map[0][1], 0);
+    assert.equal(map[map.length - 1][1], 1);
+    for (let i = 1; i < map.length; i++) assert.ok(map[i][1] >= map[i - 1][1], 'map monotonic');
+    // WAAPI replayable from effect keyframes.
+    assert.deepEqual(byId['wa:wabox'].tracks[0].keys, [[0, 0], [1, 1]]);
+    // rAF mover caught by the isolated recorder.
+    const mover = byId['raf:mover'];
+    assert.ok((mover.samples || []).length >= 10, 'mover has samples');
+    assert.ok(mover.samples[mover.samples.length - 1][1] > 200, 'mover travels');
+    // Reduced motion kills the slide (media query), respected flag set.
+    assert.equal(motion.global.reduced_motion_respected, true);
+    assert.ok((motion.global.reduced_killed || []).some((k) => /slider/.test(k)), 'slide killed');
+    assert.ok(motion.keyframes.used.includes('slide'), 'slide keyframes present');
+  } finally {
+    await handle.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}, { timeout: 240000 });

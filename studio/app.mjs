@@ -261,7 +261,7 @@ async function viewSite(site, sub) {
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
   const hasTokens = !!(tokens && tokens.colors);
-  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`]];
+  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`], ['motion', `#/site/${site}/motion`]];
   const nav = `<nav class="tabs" aria-label="Site views">${tabs.map(([k, h]) => `<a href="${h}" aria-selected="${(sub || 'overview') === k}">${k}</a>`).join('')}</nav>`;
   if (sub && sub !== 'overview') return viewTokens(site, sub, tokens, ov, nav);
   const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
@@ -292,6 +292,7 @@ async function viewSite(site, sub) {
 /* ---------------- token views ---------------- */
 async function viewTokens(site, which, tokens, ov, nav) {
   figNo = 0;
+  if (which === 'motion') return viewMotion(site, nav);
   if (!tokens || !tokens.colors) {
     app.innerHTML = `<h1>${esc(site)}</h1>${nav}<p>No tokens yet for ${esc(site)} — capture the site first.</p>`;
     return;
@@ -505,11 +506,153 @@ async function viewGraphics(site, nav) {
     ${(gfx.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${gfx.notes.map(esc).join(' · ')}</p>` : ''}`;
 }
 
+/* ---------------- motion ---------------- */
+async function viewMotion(site, nav) {
+  figNo = 0;
+  let mo = null;
+  try { mo = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('motion.json')}`); }
+  catch { app.innerHTML = `<h1>${esc(site)} · motion</h1>${nav}<p>No motion yet for ${esc(site)} — capture the site first.</p>`; return; }
+  if (!mo || mo.phase === 0 || !mo.animations) {
+    app.innerHTML = `<h1>${esc(site)} · motion</h1>${nav}<p>Capture predates phase 4 — re-capture for the animation inventory, triggers and replay.</p>`;
+    return;
+  }
+  const anims = mo.animations || [];
+  const groups = new Map();
+  for (const a of anims) {
+    const t = a.trigger?.type || 'unknown';
+    if (!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(a);
+  }
+  const trigLine = (a) => {
+    const t = a.trigger || {};
+    if (t.type === 'load') return `load @${t.at ?? 0}s`;
+    if (t.type === 'loop') return `loop · period ${t.period ?? a.duration ?? '?'}s`;
+    if (t.type === 'hover' || t.type === 'focus') return `${t.type} · ${esc(t.via || 'forced')}`;
+    if (t.type === 'scroll-enter') return `scroll-enter @${t.at}px · thr ${t.threshold ?? '?'}${t.confirmed === false ? ' · unconfirmed' : ''}`;
+    if (t.type === 'scroll-linked') return `scroll-linked · ${esc(t.keyframes || '')}`;
+    if (t.type === 'click') return 'click';
+    return esc(t.type || 'unknown');
+  };
+  const maxT = Math.max(0.001, ...anims.map((a) => (a.delay || 0) + (a.duration || 0)));
+  const bar = (a) => {
+    const d = a.duration || 0, dl = a.delay || 0;
+    if (!d) return '<span class="mono muted">—</span>';
+    const l = (dl / maxT * 100).toFixed(1), w = Math.max(2, d / maxT * 100).toFixed(1);
+    return `<span class="tlbar" title="delay ${dl}s · duration ${d}s"><i style="left:${l}%;width:${w}%"></i></span>`;
+  };
+  const easeSvg = (e) => {
+    const p = e?.p;
+    if (!Array.isArray(p) || p.length !== 4) return `<span class="mono muted">${esc(e?.type || '?')}</span>`;
+    const [x1, y1, x2, y2] = p;
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24;
+      // cubic-bezier sample (CSS definition, y = progress)
+      const mt = 1 - t;
+      const x = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
+      const y = 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t;
+      pts.push(`${(x * 60).toFixed(1)},${(40 - y * 40).toFixed(1)}`);
+    }
+    return `<svg class="easeplot" viewBox="0 0 60 40" role="img" aria-label="easing curve"><polyline points="${pts.join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+  };
+  const kfTable = (a) => (a.tracks || []).map((t) => `
+    <tr><th>${esc(t.prop)}${t.unit ? ` (${esc(t.unit)})` : ''}</th>
+    <td class="mono">${t.keys.map((k) => `[${k[0]}, ${typeof k[1] === 'number' ? k[1] : esc(k[1])}]`).join(' ')}</td>
+    <td>${easeSvg(t.easing)}<div class="mono muted" style="font-size:10px">declared</div></td></tr>`).join('');
+  app.innerHTML = `<h1>${esc(site)} · motion</h1>${nav}
+    <p class="lede">${anims.length} animations · ${(mo.scroll_linked || []).length} scroll-linked · keyframes ${(mo.keyframes?.used || []).length} used / ${(mo.keyframes?.unused || []).length} unused · reduced motion ${mo.global?.reduced_motion_respected ? 'respected' : 'no observable change'}.</p>
+    ${[...groups.entries()].map(([t, list]) => `
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">${esc(t)} <span class="mono muted" style="font-weight:400">· ${list.length}</span></h3>
+      ${list.map((a) => `
+      <div class="mrow">
+        <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${(a.targets || []).map((x) => esc(x.selector)).join(', ') || 'no target'}${a.count > 1 ? ` · ×${a.count}` : ''}${a.stagger ? ` · stagger ${a.stagger.each}s ${a.stagger.order}` : ''}</span></p>
+        <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${a.delay ?? 0}s · dur ${a.duration ?? '—'}s</span>${bar(a)}</div>
+        ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : '<p class="mono muted" style="font-size:11px">no keyframe tracks (JS-sampled — see motion.json samples)</p>'}
+      </div>`).join('')}
+    </div>${fig(`${site} · ${t}`, `${list.length} animation(s) with declared easing`)}</figure>`).join('')}
+    ${(mo.scroll_linked || []).length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Scroll-linked</h3><table class="meta">
+      ${(mo.scroll_linked || []).map((s) => `<tr><th>${esc(s.id)}</th><td class="mono">${esc(s.prop)} · ${(s.map || []).length} pts · range ${(s.scrollRange || []).join('–')} · ${esc(s.target?.selector || '')}</td></tr>`).join('')}
+    </table></div>${fig(`${site} · scroll-linked`, 'value vs scrollY maps')}</figure>` : ''}
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Replay <span class="mono muted" style="font-weight:400">· WAAPI on a stand-in box from motion.json tracks</span></h3>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <label class="mono" style="font-size:12px">animation <select id="moreplay-sel">${anims.map((a, i) => `<option value="${i}">${esc(a.id)}</option>`).join('')}</select></label>
+        <button type="button" id="moreplay-play" class="btn">play</button>
+        <label class="mono" style="font-size:12px">speed <input type="range" id="moreplay-speed" min="0.1" max="1" step="0.1" value="1" style="width:110px;vertical-align:middle"> <span id="moreplay-speedv">1×</span></label>
+      </div>
+      <div class="replaystage"><div id="moreplay-box"></div></div>
+      <p class="mono muted" id="moreplay-meta" style="font-size:11px"></p>
+    </div>${fig(`${site} · replay`, 'stand-in box, tracks only — no site styles')}</figure>
+    ${(mo.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${mo.notes.map(esc).join(' · ')}</p>` : ''}`;
+  // --- WAAPI replay on the stand-in box ---
+  const box = document.getElementById('moreplay-box');
+  const sel = document.getElementById('moreplay-sel');
+  const playBtn = document.getElementById('moreplay-play');
+  const speed = document.getElementById('moreplay-speed');
+  const speedv = document.getElementById('moreplay-speedv');
+  const meta = document.getElementById('moreplay-meta');
+  let player = null;
+  const trackKfs = (a) => {
+    // motion.json normalized keys (0–1) → WAAPI keyframes.
+    const byOff = new Map();
+    for (const t of a.tracks || []) {
+      for (const [at, v] of t.keys || []) {
+        if (!byOff.has(at)) byOff.set(at, { offset: at });
+        const val = typeof v === 'number' ? `${v}${t.unit || ''}` : v;
+        const cur = byOff.get(at);
+        if (['translateX', 'translateY', 'scaleX', 'scaleY', 'rotate'].includes(t.prop)) {
+          cur._tr = cur._tr || {};
+          cur._tr[t.prop] = val;
+        } else cur[t.prop] = val;
+      }
+    }
+    const kfs = [...byOff.values()].sort((x, y) => x.offset - y.offset);
+    for (const k of kfs) {
+      if (k._tr) {
+        const tr = [];
+        if (k._tr.translateX) tr.push(`translateX(${k._tr.translateX})`);
+        if (k._tr.translateY) tr.push(`translateY(${k._tr.translateY})`);
+        if (k._tr.scaleX || k._tr.scaleY) tr.push(`scale(${k._tr.scaleX || '1'}, ${k._tr.scaleY || k._tr.scaleX || '1'})`);
+        if (k._tr.rotate) tr.push(`rotate(${k._tr.rotate})`);
+        k.transform = tr.join(' ') || 'none';
+        delete k._tr;
+      }
+    }
+    return kfs;
+  };
+  const easeStr = (a) => {
+    const e = a.tracks?.[0]?.easing;
+    if (e?.type === 'cubic-bezier' && Array.isArray(e.p)) return `cubic-bezier(${e.p.join(', ')})`;
+    if (e?.type === 'steps') return `steps(${e.steps || 2})`;
+    return 'linear';
+  };
+  const describe = (a) => {
+    meta.textContent = `${a.id} · delay ${a.delay || 0}s · duration ${a.duration ?? '—'}s · iterations ${a.iterations ?? 1} · easing ${easeStr(a)} (declared)`;
+  };
+  const stop = () => { try { player && player.cancel(); } catch {} player = null; playBtn.textContent = 'play'; };
+  playBtn.addEventListener('click', () => {
+    if (player) { try { player.pause(); } catch {} player = null; playBtn.textContent = 'play'; return; }
+    const a = anims[Number(sel.value)];
+    const kfs = trackKfs(a);
+    if (!kfs.length) { meta.textContent = `${a.id}: no keyframe tracks to replay`; return; }
+    const it = a.iterations === 'infinite' ? 3 : (a.iterations || 1);
+    player = box.animate(kfs, { duration: (a.duration || 1) * 1000, delay: (a.delay || 0) * 1000, easing: easeStr(a), iterations: it, fill: 'both' });
+    player.playbackRate = Number(speed.value);
+    playBtn.textContent = 'pause';
+    try { player.finished.then(() => { player = null; playBtn.textContent = 'play'; }).catch(() => {}); } catch {}
+    describe(a);
+  });
+  sel.addEventListener('change', () => { stop(); describe(anims[Number(sel.value)]); });
+  speed.addEventListener('input', () => { speedv.textContent = `${Number(speed.value).toFixed(1)}×`; if (player) player.playbackRate = Number(speed.value); });
+  describe(anims[0]);
+}
+
 async function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
-  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics|motion)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) await viewRun(decodeURIComponent(run[1]));
   else if (sub) await viewSite(decodeURIComponent(sub[1]), sub[2]);

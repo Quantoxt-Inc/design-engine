@@ -4,6 +4,12 @@ Overseer findings, newest at the top. Builder: before each phase, mark every ope
 
 
 
+
+## 2026-11-19 · S2 approved (owner)
+
+Owner: "the font is okay. everything is fine." S2 accepted as built. F32 closed as **won't fix (owner)**: the weight-only
+Bricolage stays, and `font-stretch: 75%` is a no-op that may stay. The minor S2 notes (small margin figures, `◻` button) are dropped.
+
 ## 2026-11-19 · F31 + S2 reviewed (overseer)
 
 F31 fixed: the 5 probes plus 2 more (data:image/svg+xml in `<image>`, `style` with `url(javascript:)`, upper-case `ONLOAD`) all come out clean.

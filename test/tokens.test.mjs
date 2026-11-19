@@ -49,10 +49,15 @@ test('tokens.html matches hand-written tokens.expected.json (subset)', async () 
       styleSheets: sheets, inlineVarUse: vu.inline, computedVars: vu.computed,
     });
     assertSubset(t, expected('tokens'));
-    // Hidden colour never appears.
-    const raw = JSON.stringify(t.colors);
-    assert.ok(!raw.includes('123456'), 'hidden colour leaked');
-    assert.ok(!raw.includes('654321'), 'hidden colour leaked');
+    // Exact colour set by construction: the fixture declares #0b0b0f, #ffffff,
+    // #ff5c00, #e5e5e5 (+ default black text) and hides #123456/#654321.
+    const hexes = new Set(t.colors.map((c) => c.hex));
+    for (const h of ['#0b0b0f', '#ffffff', '#ff5c00', '#e5e5e5', '#000000']) assert.ok(hexes.has(h), `missing colour ${h}`);
+    assert.ok(!hexes.has('#123456') && !hexes.has('#654321'), 'hidden colour leaked');
+    // Known areas by construction: 1440×100 header, 200×200 accent box.
+    const byHex = Object.fromEntries(t.colors.map((c) => [c.hex, c]));
+    assert.equal(byHex['#0b0b0f'].uses.surface, 144000);
+    assert.equal(byHex['#ff5c00'].area, 40000);
     // A forced-dark snapshot identical to light means light-only.
     const lightOnly = extractTokens({
       site: 'tokens', capturedAt: 'x', widths: [1440, 768, 375],
@@ -86,8 +91,12 @@ async function darkFixture(name, site) {
   }
 }
 
-test('dark.html matches dark.expected.json', async () => {
-  await darkFixture('dark.html', 'dark');
+test('dark.html matches hand-written dark.expected.json (subset)', async () => {
+  const t = await darkFixture('dark.html', 'dark');
+  // Exact light cluster areas by construction: 1440×100 header, 200×200 box.
+  const byHex = Object.fromEntries(t.colors.map((c) => [c.hex, c]));
+  assert.equal(byHex['#0b0b0f'].uses.surface, 144000);
+  assert.equal(byHex['#ff5c00'].area, 40000);
 }, { timeout: 120000 });
 
 test('dark-class.html: class-only path yields dark schemes (F24)', async () => {

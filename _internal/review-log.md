@@ -2,6 +2,14 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-19 · F26 (reopened) fixed
+
+Rewrote `tokens/dark/dark-class.expected.json` by hand to only the values the fixtures were built to contain
+(colours incl. known areas, vars with chains, 5-step scale + clamp fit, radii, shadow stack, breakpoints by rule count,
+contrast pairs, dark pairs), like `components.expected.json` already was. Tests assert subsets
+(`test/helpers/assert.mjs`), plus explicit set-membership checks (exact hex set, hidden colours absent, header/accent
+areas). `scripts/gen-expected.mjs` stays deleted — nothing can regenerate expectations.
+
 ## 2026-11-19 · phase 2 fixes (builder, one commit)
 
 - **F26 · fixed.** Deleted `scripts/gen-expected.mjs` (the bless-button is gone; nothing regenerates expectations). `fixtures/*.expected.json` are hand-written known values: colours with exact hex/areas from the fixture CSS, var chains resolved by hand, the 5-step scale + clamp fit (a=0.025/b=8), radii, shadow layers, breakpoints by rule count, contrast ratios, state diffs, card/button/nav/banner structure. Tests assert them as a SUBSET via `test/helpers/assert.mjs` (`assertSubset`: objects recurse, arrays exact, extra actual keys fine). The only machine-derived step was reading values out to transcribe; every number was verified against the fixture source before freezing.
@@ -98,6 +106,15 @@ in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js`
 - F11 fixed: `.github/workflows/ci.yml` has a guard step that fails on any tracked `out/**` path or font file outside `fixtures/`. Verified locally: `git ls-files` shows neither.
 - F13 fixed: phase 0 row in `06-build-plan.md` no longer lists `lib/browser.mjs` twice.
 - Phase 0 built and committed. `npm test`: 4/4 pass. Manual `capture` on fixtures (tall: 1440x30264, 34 tiles, settled) and on dusk.bot (settled, 13 tiles, 348 animations, 14 stylesheets). Clean-Ubuntu CI proof pending first Actions run.
+
+## 2026-11-19 · F26/F27 recheck (`44c7b3a`)
+
+F27 fixed (primary ≤ 25: dusk 25/96, treg 7/44, omni 25/160). **F26 only half fixed:** `components.expected.json` was
+rewritten by hand (68 lines), but `tokens.expected.json` (554 lines), `dark.expected.json` and `dark-class.expected.json`
+only lost their `captured_at` line in `44c7b3a`: they are still the deleted script's output, now asserted as a "subset"
+that is the whole thing. Cut them down to the values the fixtures were built to contain, like components. **F26 reopened.**
+
+---
 
 ## 2026-11-19 · phase 2 spot-check · verdict: needs work (two findings, fix before S1)
 

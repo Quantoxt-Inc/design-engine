@@ -43,6 +43,7 @@ spring k ± 5%, d ± 10%.
 | S0 | **Studio shell** (`07-studio.md`): server, captures list, live run progress, site overview (screenshots + report) | A capture is started from the UI, its progress streams, its screenshots and report display for all 3 sites; path-traversal test passes |
 | 1 | **Static tokens**: snapshot at 3 widths, vars, colour, type, spacing, shape, breakpoints, dark mode | Fixture tokens returned exactly; on the 3 sites the top colours and type groups match what a human sees |
 | 2 | **States + components** | Fixture hover state captured; buttons/cards/nav clustered on all 3 sites with crops |
+| S1 | **Studio design pass** (`07-studio.md` §S1): one unique, neat design system for the studio, built in the owner's real browser | Every view × 3 sites × light/dark redesigned and screenshotted in `_internal/studio-design/`; `studio/DESIGN.md` written; tests pass |
 | 3 | **Graphics + assets**: SVG, images, gradients, textures, fonts | Assets saved with source URLs; icon set guessed on dusk.bot; gradient stacks parsed |
 | 4 | **Motion inventory**: Animation domain, keyframes text, triggers (load, loop, hover, scroll-enter) | omniroute's keyframe animations all listed with trigger and timing |
 | 5 | **Deterministic capture + fitting**: BeginFrame stepping, seekAnimations, frame sheets, bezier/spring/linear fits, stagger | Fixture animations (known bezier, known spring k/d) fitted within error budget |
@@ -60,6 +61,7 @@ spring k ± 5%, d ± 10%.
 | S0 | done (builder 2026-11-19, overseer accepted S0 shell 2026-11-18) | Overview verified for all 3 sites via `/api/sites/:site` (settled, ok, evidence PNGs served) and screenshots viewed: dusk.bot 1440x11700, treg.to 1440x7200, omniroute 1440x25200 complete. |
 | 1 | done (overseer verdict 2026-11-19; F24/F25 fixed same day) | Static tokens + theme-class dark + expected.json files. Tests green incl. class-only dark path. |
 | 2 | fixed, awaiting re-review (builder 2026-11-19) | States: author-rule-matched `:hover`/`:focus`/`:active`/`:disabled` via cloned marker classes (fast path) with CDP-forcePseudoState fallback for CSP-strict pages; per-pseudo bulk read + transition wait + 150 s timebox with disclosed coverage. Components: style-signature clustering (≥2 = component, bg/text diffs = variants), nav detection, overlay-as-component, PNG crops from the stitched shot. Fixtures `states.html`/`components.html` (+ `.expected.json` each) match exactly. Live: dusk 78 states full + 170 comps, treg 66 states full + 70 comps, omni 182 states full + 254 comps; 0 failed stages. Crops spot-checked (treg tool button, dusk CTA). Studio components view added. | |
+| S1 | not started | |
 | 3 | not started | |
 | 4 | not started | |
 | 5 | not started | |

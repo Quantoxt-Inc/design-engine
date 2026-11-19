@@ -47,3 +47,43 @@ Owner decision 2026-11-18: the engine gets a local UI, as much of the engine's f
 - Re-capture or re-run one stage from the UI (`--stages`)? Proposed yes, once `--stages` exists.
 - Any editing in the UI (rename a role, drop a token) or strictly read-only + run? Proposed: read-only until phase 8; role
   naming stays with the agent pass.
+
+## S1 · Design pass (owner request 2026-11-19, after phase 2)
+
+The owner wants the studio to look **extremely unique and neat**: not a default admin template, not "AI-made". This pass
+designs the whole studio once (shell + every existing view) and sets the system every later view follows.
+
+### Direction (overseer's brief; the builder may propose better, with screenshots)
+
+**"Measurement lab / specimen plates."** The studio is an instrument that measures other people's design, so:
+- **The chrome must not colour your judgement.** The UI itself is near-neutral (true greys, no tinted brand hue) so captured
+  palettes read accurately. One signal colour only, for live/running state and focus. Swatches always sit on neutral ground,
+  with a light/dark ground toggle so a colour can be judged on both.
+- **Plates, not cards.** Each piece of evidence is a numbered plate (`Fig. 3.2 · dusk.bot · type`) with a caption line of
+  measured facts in monospace, like a scientific specimen sheet or a type foundry specimen.
+- **Draw the measurements.** Dimension lines, rulers and tick marks where they explain something: spacing shown as
+  annotated gaps, radii with callouts, a ruler along the screenshot edge in px, crosshair + coordinate readout on hover.
+  Restraint: annotation is the ornament; no gradients, glows or drop shadows for decoration.
+- **Typography does the work.** One characterful open-licence grotesk for text + one mono for every number (tabular figures).
+  Vendor them in `studio/fonts/` with their OFL licence files; no CDN, no captured fonts in the chrome.
+  No Inter/Roboto/system-ui defaults.
+- **Dense but calm.** Built for long review sessions: tight grid, generous gutters around plates, clear hierarchy, numbers
+  aligned. Light and dark themes both designed, not inverted.
+- **Motion is quiet and functional** (state changes, plate reveal ≤ 200 ms), respects `prefers-reduced-motion`.
+  The motion view is where things move, so the chrome stays still.
+
+### Process
+
+- Use the owner's real browser (OpenCode `browse` / browser tool driving their Brave), not headless, so the owner can watch.
+  Load any design skill your harness offers (e.g. frontend-design / impeccable / design-taste-frontend) before starting.
+- Look-and-fix loop: screenshot every view for all 3 sites, light and dark, at 1440 and at a narrow 390 px window;
+  fix what looks off; repeat. Keep before/after screenshots in `_internal/studio-design/` (small PNGs; these are our UI,
+  not captured sites, so they may be committed).
+- Keep the rules above (no computed values, CSP, 127.0.0.1). Accessibility: contrast AA for UI text, visible focus,
+  keyboard reachable tabs.
+
+### Done when
+
+All existing views redesigned to one system, documented in a short `studio/DESIGN.md` (tokens, type, plate anatomy,
+annotation rules) that later phases follow; screenshots of every view × 3 sites × light/dark in `_internal/studio-design/`;
+tests still pass. Overseer reviews the screenshots; the owner has the final word on taste.

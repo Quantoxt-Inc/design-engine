@@ -26,20 +26,27 @@ Radius is 3 px everywhere. Borders are 1 px hairlines; no shadows, glows or
 gradients for decoration (shadows appear only *inside* specimen boxes when a
 measured shadow is being demonstrated).
 
-## Type
+## Type (S2: Bricolage Grotesk replaces Space Grotesk)
 
-- Grotesk: **Space Grotesk** 400/500/700 (`studio/fonts/spacegrotesk-latin.woff2`,
-  OFL). UI voice, headings, body. Display never exceeds 28 px; body 15 px/1.5.
+- Grotesk: **Bricolage Grotesk** variable wght 300–700, wdth 75–100%
+  (`studio/fonts/bricolage-latin{,-ext}.woff2`, OFL). UI voice, headings,
+  body. Condensed + heavy (`font-stretch: 75%`, `font-weight: 700`) for site
+  names, view titles and big figure numbers; normal width for text.
+  Display: h1 34 px condensed heavy; body 15 px/1.5.
 - Mono: **IBM Plex Mono** 400/500/600 (`studio/fonts/ibmplexmono-*.woff2`,
   OFL). Every number, caption, label, log, code. Tabular figures everywhere
   (`font-variant-numeric: tabular-nums` on body).
-- No Inter/Roboto/system-ui defaults. If a view needs the *site's* voice, say
-  so in a note (phase 3 brings the downloaded faces); never fake it with a
-  lookalike.
+- No Inter/Roboto/system-ui defaults. The *sites'* own voices render from
+  the captured font files (phase 3 `@font-face` per family); never faked
+  with a lookalike.
 
 ## Plate anatomy
 
-Every piece of evidence is a numbered plate:
+Every piece of evidence is a numbered plate. Plates carry a big condensed
+figure number in their left margin (30 px grotesk, wdth 75, wght 700,
+`--hairline-strong`); grid cards hide the margin number (no room) and keep
+only the caption number. Both numbers come from one counter, sequential in
+document order per page load.
 
 ```
 ┌ plate ─────────────────────────┐
@@ -54,7 +61,27 @@ Every piece of evidence is a numbered plate:
 - `Fig. N` numbering restarts per page load, in document order.
 - The caption carries the load-bearing fact in one line: dimensions and tile
   count for shots; hex/oklch/share for colours; size-per-width for type.
-- Cards on the home page are plates too (thumbnail + meta table + caption).
+- Cards on the home page are plates too (fingerprint strip + meta + caption).
+
+## S2 view system
+
+- **Home:** one-line capture form (URL + button; no disabled fieldsets).
+  Site cards wear the site's fingerprint: palette strip (segment widths =
+  share), top type sample in the site's own first saved face, key numbers
+  (colours · type · components · gradients · fonts).
+- **Overview:** ruler + section markers down the shot's left margin (index
+  chips, title = name + bbox).
+- **Colour:** full-width palette bar (widths = share); dense rows (chip ·
+  hex · site var · share % · stacked usage bar text/surface/border/accent/
+  shadow · highlight button — no raw px²); contrast as real "Aa" tiles.
+- **Type:** scale ladder (real sizes on baseline rules, mono labels);
+  groups set in the site's own faces at real size; family shown once,
+  fallback stacks behind a toggle.
+- **Components:** crops `object-fit: contain` on neutral ground with a 1 px
+  outline and a W×H label; never cover-cropped.
+- **Graphics:** same plate system, figure numbers and W×H labels;
+  gradient rows pair the original crop with a div re-rendered from the
+  parsed stops (proof of parse).
 
 ## Annotation rules
 
@@ -115,11 +142,16 @@ kickters/eyebrows, metric-hero headers.
   set in the captured faces via `@font-face` to the file endpoint
   (reference display only); canvas/Lottie/Rive presence.
 
+S2 amends the above: Bricolage condensed titles/figures, margin numbers,
+home fingerprint cards, palette bar + dense rows + Aa tiles, type ladder
+in site faces, contain crops with W×H labels, overview section markers.
+
 ## Files
 
 - `studio/index.html` — shell: topbar (wordmark, flash, ground toggle), `#app`.
 - `studio/style.css` — the whole system above. No other CSS files.
 - `studio/app.mjs` — hash routes, plates, ruler + crosshair, run streaming.
-- `studio/fonts/` — vendored woff2 + OFL licence texts. Never a CDN, never a
-  captured font in the chrome.
+- `studio/fonts/` — vendored woff2 + OFL licence texts. Bricolage Grotesk
+  (variable, `bricolage-latin{,-ext}.woff2` + `OFL.txt`) and IBM Plex Mono.
+  Never a CDN, never a captured font in the chrome.
 - `studio/DESIGN.md` — this file.

@@ -27,9 +27,9 @@ const Ground = {
 let figNo = 0;
 const fig = (label, caption) => {
   figNo += 1;
-  return `<figcaption><span class="figno">Fig. ${figNo}</span><span>${esc(label)}</span><span class="spacer"></span><span>${caption}</span></figcaption>`;
+  const n = String(figNo).padStart(2, '0');
+  return `<span class="figmark" aria-hidden="true">${n}</span><figcaption><span class="figno">Fig. ${figNo}</span><span>${esc(label)}</span><span class="spacer"></span><span>${caption}</span></figcaption>`;
 };
-const plate = (label, caption, body) => `<figure class="plate" style="margin-left:0;margin-right:0"><div class="plate-body">${body}</div>${fig(label, caption)}</figure>`;
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -127,24 +127,20 @@ async function viewHome() {
     <h1>Captures</h1>
     <p class="lede">Measured design of public pages. Every number below was read from a real Chromium session — the studio judges nothing, it only files the evidence.</p>
     <figure class="plate"><div class="plate-body">
-      <form class="capture" id="capform">
+      <form class="capture oneline" id="capform">
         <input type="url" id="capurl" required placeholder="https://example.com" aria-label="URL to capture">
         <button class="primary" type="submit">Capture</button>
       </form>
-      <fieldset><legend>Later phases (disabled)</legend>
-        <label>Widths <input type="text" value="1440, 768, 375" disabled title="phase 1"></label>
-        <label><input type="checkbox" disabled title="phase 1"> dark</label>
-        <label>Stages <input type="text" value="all" disabled title="phase 8"></label>
-      </fieldset>
-    </div>${fig('new plate', 'one page load per run; public pages only')}</figure>
-    <div class="cards">
+    </div>${fig('new plate', 'one page load per run')}</figure>
+    <div class="cards" id="homecards">
       ${caps.map((c) => `
-        <figure class="plate card">
+        <figure class="plate card" data-site="${esc(c.site)}">
           ${c.screenshot?.path ? `<a href="#/site/${esc(c.site)}"><img loading="lazy" class="shot" src="/api/sites/${esc(c.site)}/file?path=${encodeURIComponent(c.screenshot.path)}" alt=""></a>` : '<div class="plate-body"><p class="muted">no screenshot</p></div>'}
           <div class="plate-body">
-            <h3 style="margin:0"><a href="#/site/${esc(c.site)}">${esc(c.site)}</a></h3>
+            <h3 class="sitename"><a href="#/site/${esc(c.site)}">${esc(c.site)}</a></h3>
             <p>${badges(c)}</p>
-            <p class="mono muted" style="font-size:12px">${c.screenshot ? `${c.screenshot.width}×${c.screenshot.height} · ${c.screenshot.tiles} tiles` : ''} · ${c.animations ?? '?'} anim · ${esc(c.capturedAt || '')}</p>
+            <div class="fprint" aria-hidden="true"><div class="fstrip"></div><div class="ftype">Ag</div></div>
+            <p class="mono muted keynums" style="font-size:12px"></p>
             <p><a href="#/run/${esc(c.site)}">run / re-capture</a></p>
           </div>
           ${fig(c.site, 'overview plate')}
@@ -159,6 +155,40 @@ async function viewHome() {
       location.hash = `#/run/${r.site}`;
     } catch (e) { flash.textContent = e.message; }
   });
+  // Fingerprint strips: palette by share, top type sample in the site's own
+  // first saved font, key numbers. Each card wears its own measurements.
+  for (const card of document.querySelectorAll('#homecards .card')) {
+    const site = card.dataset.site;
+    try {
+      const [tokens, gfx] = await Promise.all([
+        api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('tokens.json')}`).catch(() => null),
+        api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('graphics.json')}`).catch(() => ({ phase: 0 })),
+      ]);
+      if (tokens?.colors?.length) {
+        card.querySelector('.fstrip').innerHTML = tokens.colors.slice(0, 8).map((c) =>
+          `<span style="flex:${Math.max(c.share, 0.004)};background:${esc(c.hex)}" title="${esc(c.hex)} ${(c.share * 100).toFixed(1)}%"></span>`).join('');
+        const top = [...(tokens.type || [])].sort((a, b) => b.chars - a.chars)[0];
+        if (top && gfx && gfx.phase !== 0) {
+          const fam = top.family[0];
+          const face = (gfx.fonts || []).find((f) => f.file && f.family === fam) || (gfx.fonts || []).find((f) => f.file);
+          if (face) {
+            const st = document.createElement('style');
+            st.textContent = `@font-face{font-family:"FP-${site}";src:url("/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent(face.file)}") format("${esc(face.format || 'woff2')}");font-display:swap;}`;
+            document.head.appendChild(st);
+            const ft = card.querySelector('.ftype');
+            ft.style.fontFamily = `"FP-${site}",sans-serif`;
+            ft.textContent = `${fam} Ag`;
+            ft.title = `${fam} · ${top.size.join(' / ')} px`;
+          } else {
+            card.querySelector('.ftype').textContent = `${top.family[0]} Ag`;
+          }
+        }
+        const n = (a) => a?.length ?? 0;
+        card.querySelector('.keynums').textContent =
+          `${n(tokens.colors)} colours · ${n(tokens.type)} type · ${n(tokens.components)} components · ${n(gfx?.gradients)} gradients · ${n(gfx?.fonts)} fonts`;
+      }
+    } catch {}
+  }
 }
 
 /* ---------------- run ---------------- */
@@ -246,6 +276,7 @@ async function viewSite(site, sub) {
     </div>
     <figure class="plate"><div class="shotwrap" data-annotate style="max-height:78vh;overflow:auto">
       <img class="shot" id="shot" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(defaultShot?.path || '')}" alt="full-page screenshot">
+      ${(tokens?.components?.length && ov.screenshot?.height) ? `<div class="secmarks" aria-hidden="true">${tokens.components.slice(0, 15).map((c, i) => c.bbox ? `<span class="secmark" style="top:${Math.min(100, Math.max(0, c.bbox[1] / ov.screenshot.height * 100))}%" title="#${i + 1} ${esc(c.name)} ${c.bbox.map((v) => Math.round(v)).join('×')}">${i + 1}</span>` : '').join('')}</div>` : ''}
     </div>${fig(`${site} · page`, defaultShot ? `${ov.screenshot.width}×${ov.screenshot.height} · ${ov.screenshot.tiles} tiles · hover for coordinates` : 'no screenshot')}</figure>
     ${ov.screenshot?.stickyShot ? `<figure class="plate"><div class="plate-body"><img class="shot" style="border:none" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(ov.screenshot.stickyShot)}" alt="sticky chrome"></div>${fig(`${site} · sticky chrome`, 'fixed chrome, shot once')}</figure>` : ''}
     <figure class="plate"><div class="plate-body reportwrap">${renderMd(ov.reportMd)}</div>${fig(`${site} · report`, ov.ok ? 'all stages passed' : 'has failures — see highlighted lines')}</figure>`;
@@ -267,24 +298,36 @@ async function viewTokens(site, which, tokens, ov, nav) {
   }
   const head = `<h1>${esc(site)} · ${esc(which === 'colors' ? 'colour' : which)}</h1>${nav}`;
   if (which === 'colors') {
+    const colors = tokens.colors || [];
+    const useTotal = (c) => Object.values(c.uses || {}).reduce((a, v) => a + v, 0) || 1;
+    const useKind = (k) => /text/i.test(k) ? 'text' : /surface|background/i.test(k) ? 'surface' : /border/i.test(k) ? 'border' : /shadow/i.test(k) ? 'shadow' : 'accent';
     app.innerHTML = head + `
       <p class="ground-note">Judge colours on both grounds — toggle <b>ground</b> above. Swatches sit on neutral grey; the chrome carries no hue of its own.</p>
-      <div class="cards">
-        ${(tokens.colors || []).map((c) => `
-        <figure class="plate card">
-          <div class="swatch" style="background:${esc(c.hex)}"></div>
-          <div class="plate-body">
-            <p class="mono" style="margin:0"><strong>${esc(c.hex)}</strong>${c.var ? ` <code>${esc(c.var)}</code>` : ''}</p>
-            <p class="mono muted" style="font-size:11.5px;margin:6px 0">oklch ${c.oklch.map((n) => Number(n).toFixed(3)).join(' / ')} · share ${(c.share * 100).toFixed(1)}% · ${c.count} sightings</p>
-            <p class="mono muted" style="font-size:11.5px;margin:0">uses: ${Object.entries(c.uses).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</p>
-            ${c.boxes?.length ? `<p style="margin:8px 0 0"><button type="button" class="hl" data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 60)))}' data-site="${esc(site)}">highlight ${c.boxCount} ${c.boxCount === 1 ? 'area' : 'areas'}</button></p><div class="shotwrap hide" data-annotate style="max-height:300px;overflow:auto;margin-top:10px"></div>` : ''}
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Palette <span class="mono muted" style="font-weight:400">· widths = share of measured area</span></h3>
+        <div class="pbar" role="img" aria-label="palette by share">${colors.map((c) => `<span style="flex:${Math.max(c.share, 0.004)};background:${esc(c.hex)}" title="${esc(c.hex)} ${(c.share * 100).toFixed(1)}%"></span>`).join('')}</div>
+      </div>${fig(`${site} · palette`, `${colors.length} clusters`)}</figure>
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Clusters <span class="mono muted" style="font-weight:400">· usage: <span class="key"><i class="sw u-text"></i>text</span> <span class="key"><i class="sw u-surface"></i>surface</span> <span class="key"><i class="sw u-border"></i>border</span> <span class="key"><i class="sw u-accent"></i>accent</span></span></h3>
+        <div class="denserows">
+        ${colors.map((c) => `
+          <div class="denserow">
+            <span class="chip" style="background:${esc(c.hex)}" title="${esc(c.hex)}"></span>
+            <code>${esc(c.hex)}</code>
+            <span class="mono muted">${esc(c.var || '—')}</span>
+            <span class="mono num">${(c.share * 100).toFixed(1)}%</span>
+            <span class="usagebar" title="${esc(Object.entries(c.uses || {}).map(([k, v]) => `${k} ${v}`).join(' · '))}">${Object.entries(c.uses || {}).map(([k, v]) => `<span class="u-${useKind(k)}" style="flex:${v}"></span>`).join('')}</span>
+            ${c.boxes?.length ? `<button type="button" class="hl mini" data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 60)))}' data-site="${esc(site)}">${c.boxCount}◻</button>` : '<span></span>'}
           </div>
-          ${fig(`${site} · colour ${c.hex}`, `cluster ${c.id}${c.var ? ` · ${c.var}` : ''}`)}
-        </figure>`).join('')}
-      </div>
-      ${tokens.contrast?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Contrast pairs</h3><table class="meta">${tokens.contrast.map((p) => `<tr><th><code>${esc(p.fg)}</code> on <code>${esc(p.bg)}</code></th><td class="num">${p.ratio}:1</td><td class="num">×${p.count}</td></tr>`).join('')}</table></div>${fig(`${site} · contrast`, 'measured text-on-background pairs')}</figure>` : ''}`;
+          <div class="shotwrap hide" data-annotate style="max-height:300px;overflow:auto"></div>`).join('')}
+        </div>
+      </div>${fig(`${site} · colours`, 'chip · hex · site var · share · usage bar')}</figure>
+      ${tokens.contrast?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Contrast pairs</h3>
+        <div class="aatiles">${tokens.contrast.map((p) => `
+          <div class="aatile" style="color:${esc(p.fg)};background:${esc(p.bg)}" title="${esc(p.fg)} on ${esc(p.bg)} ×${p.count}"><span aria-hidden="true">Aa</span><span class="mono">${p.ratio}:1</span></div>`).join('')}
+        </div></div>${fig(`${site} · contrast`, 'real pairs, WCAG ratios')}</figure>` : ''}`;
     document.querySelectorAll('button.hl').forEach((b) => b.addEventListener('click', () => {
-      const wrap = b.parentElement.nextElementSibling;
+      const wrap = b.closest('.denserows').querySelectorAll('.shotwrap')[Array.from(b.closest('.denserows').querySelectorAll('button.hl')).indexOf(b)];
       const boxes = JSON.parse(b.dataset.boxes);
       wrap.classList.remove('hide');
       wrap.innerHTML = `<div style="position:relative"><img class="shot" src="/api/sites/${esc(b.dataset.site)}/file?path=${encodeURIComponent('evidence/page-1440.png')}" alt=""><svg style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none" aria-hidden="true">${boxes.map((bb) => `<rect x="${bb[0]}" y="${bb[1]}" width="${bb[2]}" height="${bb[3]}" fill="none" stroke="var(--signal)" stroke-width="8"/>`).join('')}</svg></div>`;
@@ -296,18 +339,44 @@ async function viewTokens(site, which, tokens, ov, nav) {
     return;
   }
   if (which === 'type') {
+    let gfx = null;
+    try { gfx = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('graphics.json')}`); } catch {}
+    const faceOf = (fam) => (gfx?.fonts || []).find((f) => f.file && f.family === fam);
+    const seenFam = new Set();
+    document.getElementById('de-typefonts')?.remove();
+    const saved = (gfx?.fonts || []).filter((f) => f.file);
+    if (saved.length) {
+      const st = document.createElement('style');
+      st.id = 'de-typefonts';
+      st.textContent = saved.map((f) => `@font-face{font-family:"TY-${esc(f.family)}";src:url("/api/sites/${esc(site)}/file?path=${encodeURIComponent(f.file)}") format("${esc(f.format || 'woff2')}");font-display:swap;}`).join('\n');
+      document.head.appendChild(st);
+    }
     app.innerHTML = head + `
-      <p class="ground-note">Set in the studio grotesk — the sites' own faces render as specimens in the graphics view, from the downloaded font files.</p>
       <figure class="plate"><div class="plate-body">
-        <p class="mono muted" style="margin-top:0">Scale: ${(tokens.type_scale?.steps || []).join(' / ')}${tokens.type_scale?.ratio ? ` · ratio ${tokens.type_scale.ratio}` : ' · no even ratio'}</p>
-        ${(tokens.type || []).slice(0, 24).map((g) => `
-          <div class="specimen">
-            <div style="font-size:${Math.min(g.size[0], 44)}px;font-weight:${g.weight};line-height:1.15">${esc(g.family[0])} Ag</div>
-            <div class="mono muted" style="font-size:11.5px;margin-top:6px">${esc(g.family.join(', '))} · ${g.size.join(' / ')} px @1440/768/375 · w${g.weight} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · ${g.roles.map(esc).join(', ')}` : ''}</div>
-          </div>`).join('')}
+        <h3 style="margin-top:0">Scale ladder <span class="mono muted" style="font-weight:400">· real sizes on baseline rules${tokens.type_scale?.ratio ? ` · ratio ${tokens.type_scale.ratio}` : ''}</span></h3>
+        <div class="ladder">${(tokens.type_scale?.steps || []).map((s) => `
+          <div class="rung"><span class="mono muted">${s}</span><span class="rungspec" style="font-size:${s}px">Ag</span></div>`).join('')}
+        </div>
+      </div>${fig(`${site} · scale`, `${(tokens.type_scale?.steps || []).length} steps${tokens.type_scale?.minor?.length ? ` · ${tokens.type_scale.minor.length} minor` : ''}`)}</figure>
+      <figure class="plate"><div class="plate-body">
+        <h3 style="margin-top:0">Groups <span class="mono muted" style="font-weight:400">· set in the site's own faces${saved.length ? '' : ' (no font files captured — studio grotesk stand-in)'}</span></h3>
+        ${(tokens.type || []).slice(0, 24).map((g) => {
+          const fam = g.family[0];
+          const has = !!faceOf(fam);
+          const stack = g.family.slice(1).join(', ');
+          return `
+          <div class="specimen" style="font-family:${has ? `"TY-${esc(fam)}",` : ''}sans-serif">
+            <div style="font-size:${g.size[0]}px;font-weight:${g.weight};line-height:1.15">${esc(fam)} Ag</div>
+            <div class="mono muted" style="font-size:11.5px;margin-top:6px;font-family:var(--mono)">${esc(fam)}${stack ? ` <button type="button" class="fb linklike" data-stack="${esc(stack)}">+ fallbacks</button><span class="fbfull hide">, ${esc(stack)}</span>` : ''} · ${g.size.join(' / ')} px @1440/768/375 · w${g.weight} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · ${g.roles.map(esc).join(', ')}` : ''}</div>
+          </div>`;
+        }).join('')}
         ${(tokens.type || []).length > 24 ? `<p class="mono muted">+ ${(tokens.type || []).length - 24} more groups (see tokens.json)</p>` : ''}
       </div>${fig(`${site} · type`, `${(tokens.type || []).length} groups, top 24 shown`)}</figure>
       ${tokens.fluid?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Fluid fits</h3><table class="meta">${tokens.fluid.map((f) => `<tr><th>${esc(f.text)}</th><td class="mono">size = ${f.fit.a}·vw + ${f.fit.b} (err ${f.fit.err}px)</td></tr>`).join('')}</table></div>${fig(`${site} · fluid type`, 'least-squares fit across the three widths')}</figure>` : ''}`;
+    document.querySelectorAll('button.fb').forEach((b) => b.addEventListener('click', () => {
+      b.nextElementSibling.classList.toggle('hide');
+      b.textContent = b.textContent.startsWith('+') ? '– fallbacks' : '+ fallbacks';
+    }));
     return;
   }
   if (which === 'layout') {
@@ -347,7 +416,7 @@ async function viewTokens(site, which, tokens, ov, nav) {
   const states = tokens.states || {};
   const card = (c) => `
     <figure class="plate card">
-      ${c.crop ? `<img loading="lazy" class="shot" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
+      ${c.crop ? `<div class="cropwrap"><img loading="lazy" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">${c.bbox ? `<span class="dimlabel">${c.bbox.slice(2).map((v) => Math.round(v)).join('×')}</span>` : ''}</div>` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
       <div class="plate-body">
         <p style="margin-top:0"><b>${esc(c.name)}</b> <code class="mono muted">${esc(c.id)}</code> <span class="mono muted">×${c.count}</span>${c.variants?.length > 1 ? ` <span class="badge solid">${c.variants.length} variants</span>` : ''}</p>
         ${c.states && states[c.states] ? `<p class="mono muted" style="font-size:11.5px">states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` · ${esc(states[c.states].transition)}` : ''}</p>` : ''}
@@ -415,7 +484,7 @@ async function viewGraphics(site, nav) {
         <div class="gradrow">
           ${g.crop ? `<img loading="lazy" src="${file(g.crop)}" alt="">` : ''}
           <div class="gradre" style="background:${esc(g.css)}" title="re-rendered from parsed stops"></div>
-          <div class="mono" style="font-size:11.5px"><b>${esc(g.type)}${g.repeating ? ' repeating' : ''}</b> · ${esc(g.where)}<br>
+          <div class="mono" style="font-size:11.5px"><b>${esc(g.type)}${g.repeating ? ' repeating' : ''}</b> · ${esc(g.where)}${g.bbox ? ` · ${g.bbox.slice(2).join('×')} px` : ''}<br>
           <span class="muted">${g.stops.map((s) => `${s.hex}${s.positions.length ? ' ' + s.positions.join(' ') : ''}${s.cluster && s.cluster !== s.hex ? ' → ' + s.cluster : ''}`).join(' · ')}</span></div>
         </div>`).join('')}
     </div>${fig(`${site} · gradients`, 'left: original crop · right: re-rendered from parsed stops')}</figure>` : ''}
@@ -423,7 +492,7 @@ async function viewGraphics(site, nav) {
     ${(gfx.fonts || []).length ? `<figure class="plate"><div class="plate-body">
       <h3 style="margin-top:0">Fonts</h3>
       ${(gfx.fonts || []).map((f) => `
-        <div class="specimen" style="font-family:'DE-${esc(f.id)}','Space Grotesk',sans-serif">
+        <div class="specimen" style="font-family:'DE-${esc(f.id)}',sans-serif">
           <div style="font-size:30px;line-height:1.2">Ag ${esc(f.family)}</div>
           <div class="mono muted" style="font-size:11.5px;margin-top:6px;font-family:var(--mono)">${Object.entries(f.axes || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('–') : v}`).join(' · ') || 'static'} · ${esc(f.display || 'auto')} · status ${esc(f.status)}${f.weights_loaded?.length ? ` · loaded ${f.weights_loaded.map(esc).join(', ')}` : ''}<br><span style="overflow-wrap:anywhere">${esc(f.src || 'no file saved')}</span> · reference only, never ship</div>
         </div>`).join('')}

@@ -3,6 +3,20 @@
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
 
+## 2026-11-19 · S2 done (builder, one commit; awaiting owner verdict on taste)
+
+Rebuilt the studio per the owner's S2 spec, in Brave via browse with a
+look-and-fix loop (frontend-design skill loaded first; brief wins wherever
+it is specific). Bricolage Grotesk variable replaces Space Grotesk
+(vendored + OFL, never referencing the motion studio folder); condensed
+heavy for site names, view titles, figure numbers; Plex Mono for all
+numbers. Signature moves: home fingerprint cards, margin figure numbers,
+overview section markers, palette bar + dense rows + Aa tiles, type ladder
+in site faces, contain crops with W×H labels. 76 screenshots in
+`_internal/studio-design/s2-*`, every one reviewed; fixes applied during
+the loop (usage-bar legend, 390 dense-row scroll, colour re-shoot for the
+legend). `studio/DESIGN.md` updated. `npm test` 29/29.
+
 ## 2026-11-19 · F31 fixed (builder, small commit)
 
 Replaced the regex blocklist with a tolerant tokenizer + element/attribute

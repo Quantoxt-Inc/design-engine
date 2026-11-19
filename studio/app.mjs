@@ -151,16 +151,19 @@ async function viewTokens(site, which) {
   const nav = `<p><a href="#/site/${esc(site)}">overview</a> | <a href="#/site/${esc(site)}/colors">colors</a> | <a href="#/site/${esc(site)}/type">type</a> | <a href="#/site/${esc(site)}/layout">layout</a> | <a href="#/site/${esc(site)}/components">components</a></p>`;
   if (which === 'components') {
     const comps = tokens.components || [];
+    const minor = tokens.components_minor || [];
     const states = tokens.states || {};
-    app.innerHTML = `<h1>${esc(site)} · components</h1>${nav}
-      <p>${comps.length} components (${comps.filter((c) => c.count > 1).length} repeated, ${comps.filter((c) => c.count === 1).length} single)</p>
-      ${(comps || []).map((c) => `
+    const card = (c) => `
         <div class="card">
           ${c.crop ? `<img loading="lazy" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">` : '<p><small>no crop</small></p>'}
           <p><b>${esc(c.name)}</b> <code>${esc(c.id)}</code> ×${c.count}${c.variants?.length > 1 ? ` · ${c.variants.length} variants` : ''}</p>
           ${c.states && states[c.states] ? `<p><small>states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'nodeIndex', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` (${esc(states[c.states].transition)})` : ''}</small></p>` : ''}
-          ${c.variants?.length > 1 ? `<p><small>variants: ${c.variants.map((v) => `${v.colors.join('/') || 'noted'} ×${v.count}`).join(' · ')}</small></p>` : ''}
-        </div>`).join('')}`;
+          ${c.variants?.length > 1 ? `<p><small>variants: ${c.variants.map((v) => `${[v.bg, v.text].filter(Boolean).join('/') || 'noted'}${v.font ? ' ' + v.font[0] + ' ' + v.font[1] : ''} ×${v.count}`).join(' · ')}</small></p>` : ''}
+        </div>`;
+    app.innerHTML = `<h1>${esc(site)} · components</h1>${nav}
+      <p>${comps.length} primary components (${comps.filter((c) => c.count > 1).length} repeated, ${comps.filter((c) => c.count === 1).length} single)${minor.length ? ` · ${minor.length} more in minor` : ''}</p>
+      <div class="cards">${comps.map(card).join('')}</div>
+      ${minor.length ? `<details><summary>${minor.length} minor clusters (no role signal, no interactive member)</summary><div class="cards">${minor.map(card).join('')}</div></details>` : ''}`;
     return;
   }
   if (which === 'colors') {

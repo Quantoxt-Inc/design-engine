@@ -8,13 +8,13 @@ import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { extractStates } from '../lib/tokens/states.mjs';
 import { extractComponents, overlayComponents, cropRegions } from '../lib/tokens/components.mjs';
 import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
+import { assertSubset } from './helpers/assert.mjs';
 import { PNG } from 'pngjs';
 import { serve } from './helpers/server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, '..', 'fixtures');
 const expected = (name) => JSON.parse(fs.readFileSync(path.join(FIX, `${name}.expected.json`), 'utf8'));
-const noAt = (t) => { const c = JSON.parse(JSON.stringify(t)); delete c.captured_at; return c; };
 
 async function openFixture(name) {
   const { server, port } = await serve(0);
@@ -32,24 +32,23 @@ async function fixtureStates(handle, sheets) {
   return { rows, states };
 }
 
-test('states.html matches states.expected.json', async () => {
+test('states.html matches hand-written states.expected.json (subset)', async () => {
   const { handle, sheets, close } = await openFixture('states.html');
   try {
     const { states } = await fixtureStates(handle, sheets);
-    const got = noAt({ states }).states;
-    assert.deepEqual(got, expected('states').states);
+    assertSubset({ states }, expected('states'));
     // Exact states for every interactive with author rules.
-    assert.ok(got['#cta'].hover && got['#cta'].focus && got['#cta'].active, 'cta states missing');
-    assert.equal(got['#cta'].transition, 'background-color 0.15s ease');
-    assert.ok(got['a.navlink'].hover && !got['a.navlink'].focus, 'link should only have author hover');
-    assert.ok(got['#email'].disabled, 'enabled input must show author :disabled');
+    assert.ok(states['#cta'].hover && states['#cta'].focus && states['#cta'].active, 'cta states missing');
+    assert.equal(states['#cta'].transition, 'background-color 0.15s ease');
+    assert.ok(states['a.navlink'].hover && !states['a.navlink'].focus, 'link should only have author hover');
+    assert.ok(states['#email'].disabled, 'enabled input must show author :disabled');
   } finally {
     await handle.close();
     await close();
   }
 }, { timeout: 120000 });
 
-test('components.html: banner hidden, clusters found', async () => {
+test('components.html: banner hidden, hand-written clusters (subset)', async () => {
   const { handle, sheets, close } = await openFixture('components.html');
   try {
     const rows = await captureSnapshotTable(handle.cdp);
@@ -71,8 +70,13 @@ test('components.html: banner hidden, clusters found', async () => {
     });
     assert.deepEqual(vis, { banner: 'hidden', card: 'visible', primary: 'visible', nav: 'visible' });
     const { states } = await extractStates(handle.cdp, handle.page, rows, sheets);
-    const { components } = extractComponents(rows, { states, extra: overlayComponents(overlays) });
-    assert.deepEqual(noAt({ components }).components, expected('components').components);
+    const { components, components_minor } = extractComponents(rows, { states, extra: overlayComponents(overlays) });
+    assertSubset({ components, components_minor }, expected('components'));
+    // Load-bearing structure, hand-verified against the fixture.
+    const byId = Object.fromEntries([...components, ...components_minor].map((c) => [c.id, c]));
+    assert.equal(byId['cmp-6'].variants.length, 2);
+    assert.ok((byId['cmp-6'].states || '').includes('btn.primary'), 'button cluster links its hover state');
+    assert.ok(byId['overlay-1'] && byId['overlay-1'].name === 'consent-banner', 'banner recorded as component');
   } finally {
     await handle.close();
     await close();

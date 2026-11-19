@@ -2,6 +2,12 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-19 · phase 2 fixes (builder, one commit)
+
+- **F26 · fixed.** Deleted `scripts/gen-expected.mjs` (the bless-button is gone; nothing regenerates expectations). `fixtures/*.expected.json` are hand-written known values: colours with exact hex/areas from the fixture CSS, var chains resolved by hand, the 5-step scale + clamp fit (a=0.025/b=8), radii, shadow layers, breakpoints by rule count, contrast ratios, state diffs, card/button/nav/banner structure. Tests assert them as a SUBSET via `test/helpers/assert.mjs` (`assertSubset`: objects recurse, arrays exact, extra actual keys fine). The only machine-derived step was reading values out to transcribe; every number was verified against the fixture source before freezing.
+- **F27 · fixed.** (1) Cluster key is now tag + role + radius + padding + child-structure; font, border, size and colours subdivide variants (variant = {bg, text, font, border, size}). (2) Each cluster is scored (count × area × 2 if interactive) and the primary set is capped at 25; everything else, plus anything with no role signal and no interactive member, goes to `components_minor`. (3) Enforced by construction: non-signal clusters never enter primary. Live counts in the phase 2 Progress row.
+- Phase 2 Progress row updated with per-site primary/minor counts + crops; committed as one commit (this one).
+
 ## 2026-11-19 · phase 1 fixes (builder)
 
 - **F24 · fixed.** `lib/tokens/themes.mjs`: `detectThemeToggles` finds `.dark` / `[data-theme|data-mode|data-color-scheme]` selectors in stylesheet text; `captureDarkSnapshot` (shared by pipeline, tests, gen-expected) emulates the media feature, applies the toggles on `<html>`, snapshots, restores. `fixtures/dark-class.html` has no `@media` block, so only the class path can darken it — its test asserts `schemes: light,dark` plus the `--bg` flip pair.

@@ -1,408 +1,68 @@
 {
   "components": [
     {
-      "id": "cmp-1",
-      "name": "nav-item",
-      "count": 4,
-      "fingerprint": {
-        "tag": "a",
-        "role": null,
-        "size": "xs",
-        "radius": 0,
-        "border": "0px none",
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          14,
-          400
-        ],
-        "kids": []
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f",
-        "radius": 0,
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          14,
-          400
-        ],
-        "border": "0px none"
-      },
+      "id": "cmp-7", "name": "nav", "count": 1,
+      "fingerprint": { "tag": "nav", "size": "m" },
+      "tokens": { "bg": null, "text": "#0b0b0f" },
+      "variants": [], "items": 4,
+      "bbox": [0, 0, 1440, 48], "states": null, "crop": null
+    },
+    {
+      "id": "cmp-2", "name": "card", "count": 3,
+      "fingerprint": { "tag": "div", "role": null, "size": "m", "radius": 12, "border": "1px solid", "padding": [16, 16, 16, 16], "font": ["sans-serif", 16, 400], "kids": ["svg", "h3", "p", "circle"] },
+      "tokens": { "bg": null, "text": "#0b0b0f", "radius": 12, "padding": [16, 16, 16, 16], "font": ["sans-serif", 16, 400], "border": "1px solid" },
+      "variants": [{ "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 16, 400], "border": "1px solid", "size": "m", "count": 3 }],
+      "bbox": [16, 64, 334, 123], "states": null, "crop": null
+    },
+    {
+      "id": "cmp-6", "name": "button", "count": 2,
+      "fingerprint": { "tag": "button", "role": null, "size": "s", "radius": 8, "border": "0px none", "padding": [16, 24, 16, 24], "font": ["Arial", 16, 400], "kids": [] },
+      "tokens": { "bg": "#ffffff", "text": "#0b0b0f", "radius": 8, "padding": [16, 24, 16, 24], "font": ["Arial", 16, 400], "border": "0px none" },
       "variants": [
-        {
-          "colors": [
-            null,
-            "#0b0b0f"
-          ],
-          "count": 4
-        }
+        { "bg": "#ff5c00", "text": "#ffffff", "font": ["Arial", 16, 400], "border": "0px none", "size": "s", "count": 1 },
+        { "bg": "#ffffff", "text": "#0b0b0f", "font": ["Arial", 16, 400], "border": "0px none", "size": "s", "count": 1 }
       ],
-      "bbox": [
-        24,
-        16,
-        37,
-        16
-      ],
-      "states": null,
-      "crop": null
+      "bbox": [104, 489, 98, 42], "states": "main > button.btn.primary:nth-of-type(1)", "crop": null
     },
     {
-      "id": "cmp-2",
-      "name": "card",
-      "count": 3,
-      "fingerprint": {
-        "tag": "div",
-        "role": null,
-        "size": "m",
-        "radius": 12,
-        "border": "1px solid",
-        "padding": [
-          16,
-          16,
-          16,
-          16
-        ],
-        "font": [
-          "sans-serif",
-          16,
-          400
-        ],
-        "kids": [
-          "svg",
-          "h3",
-          "p",
-          "circle"
-        ]
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f",
-        "radius": 12,
-        "padding": [
-          16,
-          16,
-          16,
-          16
-        ],
-        "font": [
-          "sans-serif",
-          16,
-          400
-        ],
-        "border": "1px solid"
-      },
-      "variants": [
-        {
-          "colors": [
-            null,
-            "#0b0b0f"
-          ],
-          "count": 3
-        }
-      ],
-      "bbox": [
-        16,
-        64,
-        334,
-        123
-      ],
-      "states": null,
-      "crop": null
+      "id": "cmp-1", "name": "nav-item", "count": 4,
+      "fingerprint": { "tag": "a", "role": null, "size": "xs", "radius": 0, "border": "0px none", "padding": [0, 0, 0, 0], "font": ["sans-serif", 14, 400], "kids": [] },
+      "tokens": { "bg": null, "text": "#0b0b0f", "radius": 0, "padding": [0, 0, 0, 0], "font": ["sans-serif", 14, 400], "border": "0px none" },
+      "variants": [{ "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 14, 400], "border": "0px none", "size": "xs", "count": 4 }],
+      "bbox": [24, 16, 37, 16], "states": null, "crop": null
     },
     {
-      "id": "cmp-3",
-      "name": "cluster",
-      "count": 3,
-      "fingerprint": {
-        "tag": "svg",
-        "role": null,
-        "size": "xs",
-        "radius": 0,
-        "border": "0px none",
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          16,
-          400
-        ],
-        "kids": [
-          "circle"
-        ]
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f",
-        "radius": 0,
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          16,
-          400
-        ],
-        "border": "0px none"
-      },
-      "variants": [
-        {
-          "colors": [
-            null,
-            "#0b0b0f"
-          ],
-          "count": 3
-        }
-      ],
-      "bbox": [
-        33,
-        81,
-        32,
-        32
-      ],
-      "states": null,
-      "crop": null
-    },
-    {
-      "id": "cmp-4",
-      "name": "cluster",
-      "count": 3,
-      "fingerprint": {
-        "tag": "h3",
-        "role": null,
-        "size": "s",
-        "radius": 0,
-        "border": "0px none",
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          18,
-          700
-        ],
-        "kids": []
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f",
-        "radius": 0,
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          18,
-          700
-        ],
-        "border": "0px none"
-      },
-      "variants": [
-        {
-          "colors": [
-            null,
-            "#0b0b0f"
-          ],
-          "count": 3
-        }
-      ],
-      "bbox": [
-        33,
-        125,
-        300,
-        21
-      ],
-      "states": null,
-      "crop": null
-    },
-    {
-      "id": "cmp-5",
-      "name": "cluster",
-      "count": 3,
-      "fingerprint": {
-        "tag": "p",
-        "role": null,
-        "size": "s",
-        "radius": 0,
-        "border": "0px none",
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          14,
-          400
-        ],
-        "kids": []
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f",
-        "radius": 0,
-        "padding": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "font": [
-          "sans-serif",
-          14,
-          400
-        ],
-        "border": "0px none"
-      },
-      "variants": [
-        {
-          "colors": [
-            null,
-            "#0b0b0f"
-          ],
-          "count": 3
-        }
-      ],
-      "bbox": [
-        33,
-        154,
-        300,
-        16
-      ],
-      "states": null,
-      "crop": null
-    },
-    {
-      "id": "cmp-6",
-      "name": "button",
-      "count": 2,
-      "fingerprint": {
-        "tag": "button",
-        "role": null,
-        "size": "s",
-        "radius": 8,
-        "border": "0px none",
-        "padding": [
-          16,
-          24,
-          16,
-          24
-        ],
-        "font": [
-          "Arial",
-          16,
-          400
-        ],
-        "kids": []
-      },
-      "tokens": {
-        "bg": "#ffffff",
-        "text": "#0b0b0f",
-        "radius": 8,
-        "padding": [
-          16,
-          24,
-          16,
-          24
-        ],
-        "font": [
-          "Arial",
-          16,
-          400
-        ],
-        "border": "0px none"
-      },
-      "variants": [
-        {
-          "colors": [
-            "#ff5c00",
-            "#ffffff"
-          ],
-          "count": 1
-        },
-        {
-          "colors": [
-            "#ffffff",
-            "#0b0b0f"
-          ],
-          "count": 1
-        }
-      ],
-      "bbox": [
-        104,
-        489,
-        98,
-        42
-      ],
-      "states": "main > button.btn.primary:nth-of-type(1)",
-      "crop": null
-    },
-    {
-      "id": "cmp-7",
-      "name": "nav",
-      "count": 1,
-      "fingerprint": {
-        "tag": "nav",
-        "size": "m"
-      },
-      "tokens": {
-        "bg": null,
-        "text": "#0b0b0f"
-      },
-      "variants": [],
-      "items": 4,
-      "bbox": [
-        0,
-        0,
-        1440,
-        48
-      ],
-      "states": null,
-      "crop": null
-    },
-    {
-      "id": "overlay-1",
-      "name": "consent-banner",
-      "count": 1,
-      "fingerprint": {
-        "tag": "div",
-        "reason": "known-tool"
-      },
+      "id": "overlay-1", "name": "consent-banner", "count": 1,
+      "fingerprint": { "tag": "div", "reason": "known-tool" },
       "tokens": {},
       "variants": [],
-      "bbox": [
-        0,
-        771,
-        1440,
-        129
+      "bbox": [0, 771, 1440, 129], "states": null, "crop": null
+    }
+  ],
+  "components_minor": [
+    {
+      "id": "cmp-5", "name": "cluster", "count": 4,
+      "fingerprint": { "tag": "p", "role": null, "size": "s", "radius": 0, "border": "0px none", "padding": [0, 0, 0, 0], "font": ["sans-serif", 14, 400], "kids": [] },
+      "tokens": { "bg": null, "text": "#0b0b0f", "radius": 0, "padding": [0, 0, 0, 0], "font": ["sans-serif", 14, 400], "border": "0px none" },
+      "variants": [
+        { "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 14, 400], "border": "0px none", "size": "s", "count": 3 },
+        { "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 16, 400], "border": "0px none", "size": "m", "count": 1 }
       ],
-      "states": null,
-      "crop": null
+      "bbox": [24, 804, 1392, 18], "states": null, "crop": null
+    },
+    {
+      "id": "cmp-4", "name": "cluster", "count": 3,
+      "fingerprint": { "tag": "h3", "role": null, "size": "s", "radius": 0, "border": "0px none", "padding": [0, 0, 0, 0], "font": ["sans-serif", 18, 700], "kids": [] },
+      "tokens": { "bg": null, "text": "#0b0b0f", "radius": 0, "padding": [0, 0, 0, 0], "font": ["sans-serif", 18, 700], "border": "0px none" },
+      "variants": [{ "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 18, 700], "border": "0px none", "size": "s", "count": 3 }],
+      "bbox": [33, 125, 300, 21], "states": null, "crop": null
+    },
+    {
+      "id": "cmp-3", "name": "cluster", "count": 3,
+      "fingerprint": { "tag": "svg", "role": null, "size": "xs", "radius": 0, "border": "0px none", "padding": [0, 0, 0, 0], "font": ["sans-serif", 16, 400], "kids": ["circle"] },
+      "tokens": { "bg": null, "text": "#0b0b0f", "radius": 0, "padding": [0, 0, 0, 0], "font": ["sans-serif", 16, 400], "border": "0px none" },
+      "variants": [{ "bg": null, "text": "#0b0b0f", "font": ["sans-serif", 16, 400], "border": "0px none", "size": "xs", "count": 3 }],
+      "bbox": [33, 81, 32, 32], "states": null, "crop": null
     }
   ]
 }

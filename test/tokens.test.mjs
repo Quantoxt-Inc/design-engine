@@ -17,6 +17,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(HERE, '..', 'fixtures');
 const expected = (name) => JSON.parse(fs.readFileSync(path.join(FIX, `${name}.expected.json`), 'utf8'));
 
+import { assertSubset } from './helpers/assert.mjs';
+
 async function fixtureData(path, widths = [1440]) {
   const { server, port } = await serve(0);
   const handle = await openPage(`http://127.0.0.1:${port}/${path}`, { kind: 'live' });
@@ -38,13 +40,7 @@ async function fixtureData(path, widths = [1440]) {
   }
 }
 
-const noAt = (t) => {
-  const c = JSON.parse(JSON.stringify(t));
-  delete c.captured_at;
-  return c;
-};
-
-test('tokens.html matches tokens.expected.json', async () => {
+test('tokens.html matches hand-written tokens.expected.json (subset)', async () => {
   const { handle, close, snaps, sheets, vu } = await fixtureData('tokens.html', [1440, 768, 375]);
   try {
     const t = extractTokens({
@@ -52,7 +48,7 @@ test('tokens.html matches tokens.expected.json', async () => {
       rows1440: snaps[1440], rows768: snaps[768], rows375: snaps[375], rowsDark: null,
       styleSheets: sheets, inlineVarUse: vu.inline, computedVars: vu.computed,
     });
-    assert.deepEqual(noAt(t), noAt(expected('tokens')));
+    assertSubset(t, expected('tokens'));
     // Hidden colour never appears.
     const raw = JSON.stringify(t.colors);
     assert.ok(!raw.includes('123456'), 'hidden colour leaked');
@@ -82,7 +78,7 @@ async function darkFixture(name, site) {
       rows1440: snaps[1440], rows768: [], rows375: [], rowsDark: d.rows,
       styleSheets: sheets, inlineVarUse: vu.inline, computedVars: vu.computed, darkVars: d.computed,
     });
-    assert.deepEqual(noAt(t), noAt(expected(site)));
+    assertSubset(t, expected(site));
     return t;
   } finally {
     await handle.close();

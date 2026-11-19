@@ -111,6 +111,27 @@ in the report). `waitForSettled` `shiftCount`/`lastShift` unused. `recorders.js`
 - F13 fixed: phase 0 row in `06-build-plan.md` no longer lists `lib/browser.mjs` twice.
 - Phase 0 built and committed. `npm test`: 4/4 pass. Manual `capture` on fixtures (tall: 1440x30264, 34 tiles, settled) and on dusk.bot (settled, 13 tiles, 348 animations, 14 stylesheets). Clean-Ubuntu CI proof pending first Actions run.
 
+## 2026-11-19 · F26 recheck + S1 spot-check
+
+F26 fixed (`d6ac8a6`: expected files now 22–83 lines, hand-written). S1 (`9b565a5`): clean, consistent, AA contrast,
+light/dark both designed. Taste verdict is the owner's; overseer read: competent but still a card grid, not yet
+"extremely unique". Held for owner. Engine bugs it exposed, fix in phase 3:
+
+**F28 · high · open · component crops miss their element.** dusk `cmp-117` (button, bbox `[418, 11089, 154, 31]`) crops
+to a flat cyan block. Snapshot coordinates and the stitched screenshot don't line up (page height/scroll state differs
+between snapshot and screenshot, or lazy content shifted). Fix: crop from a screenshot taken in the same layout state as
+the snapshot (or re-read the element's bbox right before the screenshot), and add a fixture test that crops a known
+button below 2 viewports and checks its pixel colour.
+
+**F29 · medium · open · type scale is noise.** dusk: 94 type groups, 32 scale "steps" (omniroute shows 8, 8.8, 8.96,
+9, 9.28 …). Sub-pixel sizes from `em`/zoom are separate steps. Fix: cluster sizes within 0.5 px (or 3%), weight by
+characters, report the steps that carry ≥ 1% of characters as the scale, rest as `minor`; same for type groups.
+
+**F30 · low · open · `out/127.0.0.1/` fixture capture shows in the studio's captures list.** Tests/manual fixture runs
+should write to a temp dir, not `out/`.
+
+---
+
 ## 2026-11-19 · F26/F27 recheck (`44c7b3a`)
 
 F27 fixed (primary ≤ 25: dusk 25/96, treg 7/44, omni 25/160). **F26 only half fixed:** `components.expected.json` was

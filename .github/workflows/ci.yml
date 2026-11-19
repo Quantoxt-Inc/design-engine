@@ -22,7 +22,10 @@ jobs:
             echo "$bad_out"
             exit 1
           fi
-          bad_fonts=$(git ls-files '*.woff2' '*.woff' '*.ttf' '*.otf' | grep -v '^fixtures/' || true)
+          # Intentional fonts: fixtures (test ground truth) and studio/fonts
+          # (vendored OFL faces with licence texts, part of the S1 design).
+          # Anything else is somebody's captured property.
+          bad_fonts=$(git ls-files '*.woff2' '*.woff' '*.ttf' '*.otf' | grep -v '^fixtures/' | grep -v '^studio/fonts/' || true)
           if [ -n "$bad_fonts" ]; then
             echo "tracked font files outside fixtures/:"
             echo "$bad_fonts"

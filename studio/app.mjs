@@ -231,7 +231,7 @@ async function viewSite(site, sub) {
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
   const hasTokens = !!(tokens && tokens.colors);
-  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`]];
+  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`]];
   const nav = `<nav class="tabs" aria-label="Site views">${tabs.map(([k, h]) => `<a href="${h}" aria-selected="${(sub || 'overview') === k}">${k}</a>`).join('')}</nav>`;
   if (sub && sub !== 'overview') return viewTokens(site, sub, tokens, ov, nav);
   const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
@@ -297,7 +297,7 @@ async function viewTokens(site, which, tokens, ov, nav) {
   }
   if (which === 'type') {
     app.innerHTML = head + `
-      <p class="ground-note">Set in the studio grotesk — the sites' own faces arrive with phase 3 (graphics), when specimens render in the downloaded fonts.</p>
+      <p class="ground-note">Set in the studio grotesk — the sites' own faces render as specimens in the graphics view, from the downloaded font files.</p>
       <figure class="plate"><div class="plate-body">
         <p class="mono muted" style="margin-top:0">Scale: ${(tokens.type_scale?.steps || []).join(' / ')}${tokens.type_scale?.ratio ? ` · ratio ${tokens.type_scale.ratio}` : ' · no even ratio'}</p>
         ${(tokens.type || []).slice(0, 24).map((g) => `
@@ -340,6 +340,7 @@ async function viewTokens(site, which, tokens, ov, nav) {
       </table></div>${fig(`${site} · effects`, 'filter, blend and stacking tokens')}</figure>` : ''}`;
     return;
   }
+  if (which === 'graphics') return viewGraphics(site, nav);
   /* components */
   const comps = tokens.components || [];
   const minor = tokens.components_minor || [];
@@ -360,11 +361,86 @@ async function viewTokens(site, which, tokens, ov, nav) {
     ${minor.length ? `<h2>Minor clusters</h2><p class="lede">Repeated with no role signal and no interactive member — decoration, text styles, icons. Still measured, still cropped.</p><div class="cards">${minor.map(card).join('')}</div>` : ''}`;
 }
 
+/* ---------------- graphics ---------------- */
+async function viewGraphics(site, nav) {
+  figNo = 0;
+  let gfx = null;
+  try { gfx = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('graphics.json')}`); }
+  catch { app.innerHTML = `<h1>${esc(site)} · graphics</h1>${nav}<p>No graphics yet for ${esc(site)} — capture the site first.</p>`; return; }
+  if (gfx.phase === 0) {
+    app.innerHTML = `<h1>${esc(site)} · graphics</h1>${nav}<p>Capture predates phase 3 — re-capture for SVG, images, gradients, textures and fonts.</p>`;
+    return;
+  }
+  const file = (rel) => `/api/sites/${esc(site)}/file?path=${encodeURIComponent(rel)}`;
+  const byKind = (k) => (gfx.svg || []).filter((s) => s.kind === k);
+  const iconSet = gfx.icon_set || {};
+  // Specimens render in the captured faces (reference only, never shipped).
+  document.getElementById('de-fonts')?.remove();
+  const withFiles = (gfx.fonts || []).filter((f) => f.file);
+  if (withFiles.length) {
+    const st = document.createElement('style');
+    st.id = 'de-fonts';
+    st.textContent = withFiles.map((f) => `@font-face{font-family:"DE-${f.id}";src:url("${file(f.file)}") format("${esc(f.format || 'woff2')}");font-display:swap;}`).join('\n');
+    document.head.appendChild(st);
+  }
+  const swatches = (colors) => (colors || []).slice(0, 5).map((c) => `<span class="sw" title="${esc(c.hex)} · ${(c.share * 100).toFixed(0)}%" style="background:${esc(c.hex)}"></span>`).join('');
+  app.innerHTML = `<h1>${esc(site)} · graphics</h1>${nav}
+    <p class="lede">${(gfx.svg || []).length} SVGs · ${(gfx.images || []).length} images · ${(gfx.gradients || []).length} gradients · ${(gfx.textures || []).length} textures · ${(gfx.fonts || []).length} fonts. Files are internal reference, never shipped.</p>
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Icon set: ${esc(iconSet.set_guess || 'unknown')}${iconSet.score != null ? ` <span class="mono muted">score ${iconSet.score}</span>` : ''}${iconSet.runnerup ? ` <span class="mono muted">runner-up ${esc(iconSet.runnerup)}</span>` : ''}</h3>
+      <p class="mono muted" style="font-size:11.5px">${iconSet.matched ?? 0} of ${iconSet.of ?? 0} icons matched${(() => { const ex = byKind('icon').filter((s) => s.set_score === 1 && s.set_name).length; return iconSet.set_guess === 'unknown' ? '.' : ex === (iconSet.matched ?? 0) ? ' by exact path geometry.' : ` (${ex} by exact path geometry, rest by feature similarity).`; })()}</p>
+      ${['icon', 'logo', 'illustration', 'decoration'].map((k) => byKind(k).length ? `
+        <h4 class="mono muted" style="margin:14px 0 6px">${k}s ×${byKind(k).reduce((a, s) => a + s.count, 0)}</h4>
+        <div class="icongrid">${byKind(k).map((s) => `
+          <div class="iconcell" title="${esc(s.set_name || s.id)} · ×${s.count} · ${esc(s.where || '')}${s.set_guess && s.set_guess !== 'unknown' ? ` · ${esc(s.set_guess)} ${s.set_score}` : ''}">
+            ${s.file ? `<img loading="lazy" src="${file(s.file)}" alt="">` : '<span class="muted">no file</span>'}
+            <span>${esc(s.set_name || s.id)} ×${s.count}</span>
+          </div>`).join('')}
+        </div>` : '').join('')}
+    </div>${fig(`${site} · svg`, 'gallery by kind; title gives set guess + score')}</figure>
+    ${(gfx.images || []).length ? `<figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Images</h3>
+      ${(gfx.images || []).slice(0, 40).map((im) => `
+        <div class="imgrow">
+          ${im.file ? `<a href="${file(im.file)}" target="_blank" rel="noopener"><img loading="lazy" src="${file(im.file)}" alt=""></a>` : '<span class="muted">not saved</span>'}
+          <div><p class="mono" style="margin:0"><b>${esc(im.role)}</b> · ${im.rendered ? im.rendered.join('×') : '?'} px${im.aspect ? ` · ${im.aspect}:1` : ''}${im.bytes ? ` · ${(im.bytes / 1024).toFixed(1)} KB` : ''}</p>
+          <p class="mono muted" style="font-size:11.5px;margin:4px 0">${swatches(im.colors)} ${(im.treatments || []).join(' · ') || 'no treatment'}${im.alt ? ` · alt "${esc(im.alt)}"` : ''}${im.repeat ? ` · repeat ${esc(im.repeat)}` : ''}</p>
+          <p class="mono muted" style="font-size:10.5px;margin:0;overflow-wrap:anywhere">${esc(im.src)}</p></div>
+        </div>`).join('')}
+      ${(gfx.images || []).length > 40 ? `<p class="mono muted">+ ${(gfx.images || []).length - 40} more (see graphics.json)</p>` : ''}
+    </div>${fig(`${site} · images`, 'role, rendered size, dominant colours, treatment, source')}</figure>` : ''}
+    ${(gfx.gradients || []).length ? `<figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Gradients</h3>
+      ${(gfx.gradients || []).map((g) => `
+        <div class="gradrow">
+          ${g.crop ? `<img loading="lazy" src="${file(g.crop)}" alt="">` : ''}
+          <div class="gradre" style="background:${esc(g.css)}" title="re-rendered from parsed stops"></div>
+          <div class="mono" style="font-size:11.5px"><b>${esc(g.type)}${g.repeating ? ' repeating' : ''}</b> · ${esc(g.where)}<br>
+          <span class="muted">${g.stops.map((s) => `${s.hex}${s.positions.length ? ' ' + s.positions.join(' ') : ''}${s.cluster && s.cluster !== s.hex ? ' → ' + s.cluster : ''}`).join(' · ')}</span></div>
+        </div>`).join('')}
+    </div>${fig(`${site} · gradients`, 'left: original crop · right: re-rendered from parsed stops')}</figure>` : ''}
+    ${(gfx.textures || []).length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Textures</h3><table class="meta">${(gfx.textures || []).map((t) => `<tr><th>${esc(t.type)}</th><td class="mono">${esc([t.baseFrequency && `freq ${t.baseFrequency}`, t.octaves && `${t.octaves} octaves`, t.scale && `scale ${t.scale}`, t.repeat && `repeat ${t.repeat}`, t.blend && `blend ${t.blend}`].filter(Boolean).join(' · ') || '—')}</td></tr>`).join('')}</table></div>${fig(`${site} · textures`, 'turbulence, tiles, patterns')}</figure>` : ''}
+    ${(gfx.fonts || []).length ? `<figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Fonts</h3>
+      ${(gfx.fonts || []).map((f) => `
+        <div class="specimen" style="font-family:'DE-${esc(f.id)}','Space Grotesk',sans-serif">
+          <div style="font-size:30px;line-height:1.2">Ag ${esc(f.family)}</div>
+          <div class="mono muted" style="font-size:11.5px;margin-top:6px;font-family:var(--mono)">${Object.entries(f.axes || {}).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join('–') : v}`).join(' · ') || 'static'} · ${esc(f.display || 'auto')} · status ${esc(f.status)}${f.weights_loaded?.length ? ` · loaded ${f.weights_loaded.map(esc).join(', ')}` : ''}<br><span style="overflow-wrap:anywhere">${esc(f.src || 'no file saved')}</span> · reference only, never ship</div>
+        </div>`).join('')}
+    </div>${fig(`${site} · fonts`, 'specimens in the captured faces; licence judged by the agent')}</figure>` : ''}
+    ${((gfx.canvas || []).length || (gfx.lottie || []).length || (gfx.rive || []).length) ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Canvas / Lottie / Rive</h3><table class="meta">
+      ${(gfx.canvas || []).map((c) => `<tr><th>canvas ${esc(c.id)}</th><td class="mono">${c.size.join('×')} · ${esc(c.summary)}</td></tr>`).join('')}
+      ${(gfx.lottie || []).map((l) => `<tr><th>lottie ${esc(l.id)}</th><td class="mono">${l.frames} frames · ${l.layers} layers · <a href="${file(l.file)}">file</a></td></tr>`).join('')}
+      ${(gfx.rive || []).map((r) => `<tr><th>rive ${esc(r.id)}</th><td class="mono"><a href="${file(r.file)}">file</a></td></tr>`).join('')}
+    </table></div>${fig(`${site} · motion assets`, 'presence only — phase 7 replays them')}</figure>` : ''}
+    ${(gfx.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${gfx.notes.map(esc).join(' · ')}</p>` : ''}`;
+}
+
 async function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
-  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) await viewRun(decodeURIComponent(run[1]));
   else if (sub) await viewSite(decodeURIComponent(sub[1]), sub[2]);

@@ -1,0 +1,154 @@
+{
+  "site": "graphics",
+  "svg": [
+    {
+      "id": "s1",
+      "kind": "logo",
+      "count": 1,
+      "where": "header"
+    },
+    {
+      "id": "s2",
+      "kind": "icon",
+      "count": 2,
+      "set_guess": "lucide",
+      "set_score": 1,
+      "set_name": "arrow-right"
+    },
+    {
+      "id": "s3",
+      "kind": "icon",
+      "count": 2,
+      "set_guess": "lucide",
+      "set_score": 1,
+      "set_name": "menu"
+    },
+    {
+      "id": "s4",
+      "kind": "icon",
+      "count": 2,
+      "set_guess": "lucide",
+      "set_score": 1,
+      "set_name": "x"
+    },
+    {
+      "id": "s5",
+      "kind": "decoration",
+      "count": 1,
+      "set_guess": "unknown"
+    }
+  ],
+  "icon_set": {
+    "set_guess": "lucide",
+    "score": 1,
+    "matched": 3
+  },
+  "images": [
+    {
+      "id": "i1",
+      "role": "inline",
+      "fetched": true,
+      "bytes": 721,
+      "rendered": [
+        400,
+        200
+      ],
+      "aspect": 2,
+      "alt": "Hero product",
+      "count": 1,
+      "treatments": [
+        "duotone"
+      ]
+    },
+    {
+      "id": "i2",
+      "role": "background",
+      "fetched": true,
+      "bytes": 126,
+      "repeat": "repeat",
+      "count": 1,
+      "treatments": [
+        "grayscale",
+        "tiled"
+      ]
+    }
+  ],
+  "gradients": [
+    {
+      "id": "g1",
+      "type": "radial",
+      "repeating": false,
+      "where": "div.hero",
+      "stops": [
+        {
+          "hex": "#ff5c00",
+          "positions": [
+            "0%"
+          ],
+          "cluster": "#ff5c00"
+        },
+        {
+          "hex": "#ff5c0000",
+          "positions": [
+            "60%"
+          ],
+          "alpha": 0
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "type": "radial",
+      "repeating": false,
+      "where": "div.hero",
+      "stops": [
+        {
+          "hex": "#0b0b0f",
+          "positions": [
+            "0%"
+          ],
+          "cluster": "#0b0b0f"
+        },
+        {
+          "hex": "#0b0b0f00",
+          "positions": [
+            "50%"
+          ],
+          "alpha": 0
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "id": "x1",
+      "type": "svg-turbulence",
+      "baseFrequency": "0.9",
+      "octaves": "2"
+    },
+    {
+      "id": "x2",
+      "type": "tiled-image",
+      "repeat": "repeat"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "f1",
+      "family": "DE Test",
+      "format": "woff2",
+      "display": "swap",
+      "axes": {
+        "wght": [
+          400,
+          700
+        ]
+      },
+      "status": "loaded",
+      "license": null
+    }
+  ],
+  "canvas": [],
+  "lottie": [],
+  "rive": []
+}

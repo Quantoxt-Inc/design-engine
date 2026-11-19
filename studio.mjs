@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { listCaptures, readCapture, siteFile, validSite, EVIDENCE_TYPES } from './studio/sites.mjs';
 import { runCapture } from './lib/capture.mjs';
+import { isLoopbackUrl } from './lib/report.mjs';
 import { extname } from 'node:path';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -71,7 +72,7 @@ async function startRun(url) {
   if (!host || !validSite(host)) return { status: 400, body: { error: 'Give a full http(s) URL.' } };
   const existing = runs.get(host);
   if (existing && existing.status === 'running') return { status: 409, body: { error: `A capture for ${host} is already running.`, site: host } };
-  const run = { site: host, url, status: 'running', events: [], failures: [], startedAt: new Date().toISOString(), endedAt: null, token: { cancelled: false }, subs: new Set() };
+  const run = { site: host, url, status: 'running', events: [], failures: [], startedAt: new Date().toISOString(), endedAt: null, token: { cancelled: false }, subs: new Set(), dirRoot: null };
   runs.set(host, run);
   const emit = (e) => {
     const full = { ...e, at: new Date().toISOString() };
@@ -79,10 +80,14 @@ async function startRun(url) {
     for (const sub of run.subs) { try { sseWrite(sub, full); } catch {} }
   };
   emit({ type: 'log', msg: `capture started: ${url}` });
-  runCapture(url, { outRoot: OUT, runToken: run.token, onEvent: emit }).then((r) => {
+  // F30: loopback (fixture/manual) runs go to a temp dir, never the repo's
+  // out/ — otherwise out/127.0.0.1 shows in the captures list. Sites
+  // endpoints below read through run.dirRoot while the run is remembered.
+  runCapture(url, { outRoot: isLoopbackUrl(url) ? null : OUT, runToken: run.token, onEvent: emit }).then((r) => {
     run.status = r.status;
     run.failures = r.failures;
     run.endedAt = new Date().toISOString();
+    try { run.dirRoot = dirname(r.dir); } catch {}
     emit({ type: 'done', status: r.status, failures: r.failures });
     for (const sub of [...run.subs]) { try { sub.end(); } catch {} }
     run.subs.clear();
@@ -156,17 +161,19 @@ async function api(req, res, pathname, query) {
   const siteOv = pathname.match(/^\/api\/sites\/([^/]+)$/);
   if (siteOv && req.method === 'GET') {
     const site = decodeURIComponent(siteOv[1]);
-    const cap = readCapture(OUT, site);
+    const root = getRun(site)?.dirRoot || OUT;
+    const cap = readCapture(root, site);
     if (!cap) return send(res, 404, { error: `No capture for ${site}.` });
     let md = null;
-    try { md = await readFile(join(OUT, site, 'report.md'), 'utf8'); } catch {}
+    try { md = await readFile(join(root, site, 'report.md'), 'utf8'); } catch {}
     return send(res, 200, { ...cap, reportMd: md });
   }
 
   if (pathname.match(/^\/api\/sites\/[^/]+\/file$/) && req.method === 'GET') {
     const site = decodeURIComponent(pathname.split('/')[3]);
+    const root = getRun(site)?.dirRoot || OUT;
     const rel = query.get('path') || '';
-    const file = siteFile(OUT, site, rel);
+    const file = siteFile(root, site, rel);
     if (!file || !existsSync(file)) return send(res, 404, 'Not found', 'text/plain');
     const type = EVIDENCE_TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
     res.writeHead(200, {

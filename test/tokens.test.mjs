@@ -107,8 +107,22 @@ test('dark-class.html: class-only path yields dark schemes (F24)', async () => {
 }, { timeout: 120000 });
 
 test('typeScale detects an even ratio, null otherwise', () => {
-  assert.deepEqual(typeScale([{ size: 16 }, { size: 20 }, { size: 25 }]), { steps: [16, 20, 25], ratio: 1.25 });
+  assert.deepEqual(typeScale([{ size: 16 }, { size: 20 }, { size: 25 }]), { steps: [16, 20, 25], ratio: 1.25, minor: [] });
   assert.equal(typeScale([{ size: 16 }, { size: 24 }, { size: 32 }]).ratio, null);
+});
+
+test('typeScale clusters sub-pixel sizes, demotes < 1% chars to minor (F29)', () => {
+  const groups = [
+    { size: 8, chars: 500 }, { size: 8.8, chars: 400 }, { size: 8.96, chars: 300 },
+    { size: 9, chars: 200 }, { size: 9.28, chars: 100 }, { size: 32, chars: 500 },
+    { size: 12.4, chars: 1 },
+  ];
+  const s = typeScale(groups);
+  assert.equal(s.steps.length, 3); // 8, ~9.0 cluster, 32
+  assert.ok(s.steps[0] === 8 && s.steps[2] === 32);
+  assert.ok(Math.abs(s.steps[1] - 9.01) < 0.1);
+  assert.equal(s.minor.length, 1);
+  assert.equal(s.minor[0].size, 12.4);
 });
 
 const row = (tag, styles, bounds = [0, 0, 100, 100], text = '') => ({ tag, styles, bounds, text });

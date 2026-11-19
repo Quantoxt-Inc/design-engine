@@ -93,7 +93,6 @@ kickters/eyebrows, metric-hero headers.
   are thin neutral, numerals are tabular everywhere.
 
 ## What each view must show (phase 1+2 scope)
-
 - `#/` — capture cards (thumbnail plate, settled/stage badges, key counts),
   capture form (URL only; later phases enable their fields, disabled + labelled
   until then).
@@ -108,6 +107,13 @@ kickters/eyebrows, metric-hero headers.
   as real boxes, breakpoints ranked, containers, gutters, effects.
 - `#/site/:site/components` — primary component cards with crops, variant
   lists, linked hover/focus/active diffs; minor clusters in `<details>`.
+- `#/site/:site/graphics` (phase 3 scope) — icon-set guess with score +
+  runner-up, SVG gallery by kind (icons as 28 px cells, never inlined);
+  image rows (thumb, role, rendered size, dominant-colour swatches,
+  treatment, source URL); gradient rows (original crop + div re-rendered
+  from parsed stops, proving the parse); textures table; font specimens
+  set in the captured faces via `@font-face` to the file endpoint
+  (reference display only); canvas/Lottie/Rive presence.
 
 ## Files
 

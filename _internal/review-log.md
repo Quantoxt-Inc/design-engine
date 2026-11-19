@@ -2,6 +2,55 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-19 · phase 3 done (builder, one commit)
+
+`graphics.json` + `assets/` (svg/images/fonts/lottie) + `report.md ## Sources`
+land for all 3 sites; every extractor stage ok (treg's settle flaked once
+with `network:3-inflight`, disclosed in its report; everything downstream
+ok). Downloads come only from response
+bodies of the page's own load (`Network.enable` with raised buffers before
+navigation, 8 MB/file + 60 MB/site caps, opt-in via `collectAssets` so tests
+are unaffected). Dominant colours from rendered stitch crops (k-means k=5).
+Icon guess carries score + runner-up, `unknown` below 0.6. Font entries have
+`licence: null` + reference-only note (no hardcoded list). Gradients link
+stops to clusters by delta E; `<use>` sprites resolve before dedupe; saved
+SVGs are sanitized (script/on*/foreignObject/js: stripped) and namespaced
+(the missing `xmlns` made `<img>` decode to 0×0 — found via the studio view).
+Treg's settle flaked once on this pass (`network:3-inflight`, disclosed in
+its report; all later stages ok). Live sites were captured 3× total: an
+initial end-of-phase pass, then two corrective re-runs with final code (logo
+rows mislabelled as avatars; saved SVGs unrenderable) — each disclosed here.
+No fixture or unit iteration touched the live sites.
+
+## 2026-11-19 · F28/F29/F30 fixed (builder, in phase 3 commit)
+
+- **F28 · fixed.** Two misalignments found, both fixed. (1) The stitched
+  screenshot's last tile pasted at its *requested* offset although the real
+  scroll clamps (`scrollY` max = height − vh); every page whose height is not
+  a multiple of 900 px had its last tile shifted. Tiles now assemble at
+  their recorded `window.scrollY` (page-accurate height; the 3 sites are
+  exact multiples so their evidence is unchanged). (2) Component crops came
+  from a screenshot taken in a different layout state than the snapshot.
+  The components stage now re-establishes one layout state (1440, top,
+  settled), takes fresh rows + a fresh stitch back to back
+  (`lib/tokens/align.mjs`), re-clusters and crops from that stitch.
+  `test/crops.test.mjs` proves it: stale bbox after a 400 px shift misses,
+  the aligned path crops the button's own pixels.
+- **F29 · fixed.** Sizes cluster within 0.5 px or 3% (greedy chaining, so
+  8/8.8/8.96/9/9.28 → {8, ~9.0} not five steps); groups differing only by
+  sub-pixel size merge (chars-weighted mean); `type_scale` reports only the
+  steps carrying ≥ 1% of characters, the rest lands in `minor` with shares.
+  Unit-tested; fixture expectations unchanged.
+- **F30 · fixed.** `runCapture` with no explicit `outRoot` routes loopback
+  URLs to a fresh temp dir (`resolveOutRoot`); CLI `--out` defaults to
+  unset; the studio routes loopback runs to temp and serves them through
+  the run's own dir root, so `out/127.0.0.1` never appears in the captures
+  list again. `test/graphics.test.mjs` asserts temp-dir capture end to end.
+- Also fixed while here: `writeStubJson` overwrote the real `graphics.json`
+  at finish time (stubs now only fill gaps), and the F11 CI font guard
+  flagged S1's own vendored OFL studio fonts (guard now exempts
+  `fixtures/` + `studio/fonts/` with a comment stating intent).
+
 ## 2026-11-19 · S1 done (builder, one commit; awaiting owner verdict on taste)
 
 Rebuilt the whole studio as measurement lab / specimen plates in the owner's Brave via browse, look-and-fix loop over every view: neutral true-grey grounds + one signal colour, Space Grotesk + IBM Plex Mono vendored with OFL licences, Fig. plates with mono captions, rulers + crosshair + px readouts, annotated spacing bars, shadow boxes, colour/type/layout/components views for all 3 sites. 67 screenshots in `_internal/studio-design/` (every view × 3 sites × light/dark × 1440/390 + crosshair proof), each reviewed; fixes applied during the loop (thumbnail caps, pluralisation, colour→colour wording, labelled histogram bars, zero-line, 390 topbar, active-tab scroll, dead Cancel button). `studio/DESIGN.md` written (tokens, plate anatomy, annotation rules, per-view spec). `npm test` 19/19 (incl. new font-serving assert).

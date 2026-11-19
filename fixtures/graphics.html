@@ -1,0 +1,50 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>graphics fixture</title>
+<style>
+  @font-face {
+    font-family: "DE Test";
+    src: url("fonts/de-test.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  html, body { margin: 0; }
+  body { font-family: "DE Test", sans-serif; background: #ffffff; color: #0b0b0f; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 32px; }
+  .brand { font-size: 20px; font-weight: 700; }
+  .hero {
+    height: 500px; padding: 32px; color: #ffffff;
+    background:
+      radial-gradient(circle at 20% 30%, #ff5c00 0%, rgba(255, 92, 0, 0) 60%),
+      radial-gradient(circle at 80% 20%, #0b0b0f 0%, rgba(11, 11, 15, 0) 50%),
+      #ffffff;
+  }
+  .tile-strip { height: 64px; background-image: url("img-tile.png"); background-repeat: repeat; }
+  .icon-row { display: flex; gap: 24px; padding: 32px; }
+  .icon-row svg { width: 24px; height: 24px; }
+  .grain { position: absolute; width: 0; height: 0; }
+  .grainy { filter: url(#grain); }
+</style></head>
+<body>
+<header>
+  <svg width="120" height="40" viewBox="0 0 120 40" aria-label="Acme logo">
+    <rect x="2" y="2" width="36" height="36" rx="8" fill="#ff5c00"/>
+    <circle cx="20" cy="20" r="8" fill="#ffffff"/>
+    <text x="48" y="26" font-size="18" font-family="sans-serif" fill="#0b0b0f">Acme</text>
+  </svg>
+  <span class="brand">Acme</span>
+</header>
+<div class="hero"><h1>Hero</h1></div>
+<div class="tile-strip"></div>
+<div class="icon-row">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+</div>
+<img src="img-hero.png" alt="Hero product" width="400" height="200">
+<svg class="grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100" height="100" filter="url(#grain)" opacity="0.06"/></svg>
+<p class="grainy">Grainy text</p>
+</body></html>

@@ -5,7 +5,7 @@ import { runCapture } from './lib/capture.mjs';
 import { resolveBrowser, browserVersion } from './lib/browser.mjs';
 
 function parseCaptureArgs(argv) {
-  const out = { url: null, outRoot: 'out' };
+  const out = { url: null, outRoot: null };
   const rest = argv.slice(3);
   if (!rest[0] || rest[0].startsWith('--')) return { error: 'usage: node cli.mjs capture <url> [--out dir]' };
   out.url = rest[0];

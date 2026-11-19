@@ -5,6 +5,25 @@ Overseer findings, newest at the top. Builder: before each phase, mark every ope
 
 
 
+
+## 2026-11-19 · Phase 4 reviewed (overseer)
+
+Accepted on builder evidence (36/36). Recorder in an isolated world with its own rAF: ok. Acceptance met (omni 48 used / 44 unused
+keyframes, treg Lenis driven, dusk loops). Disclosed: treg captured 3x (timeouts). Fix that in phase 5 (see F34).
+
+**F33 · medium · open · real mouse events use document coordinates.** `lib/motion/triggers.mjs:130` (hover-real) and `:305`
+(click-safe) send `Input.dispatchMouseEvent` at the snapshot `bounds` centre, which is document space. The page is at scrollY 0 (line 297),
+so any candidate below the first 900 px gets an event off-screen (a silent miss: triggers under-reported), and nothing checks what is
+actually under the point. Something overlapping, such as a link or a sticky header, would receive the click. Fix: scroll the
+element into view first (through Lenis on treg) and convert to viewport coordinates. Hit-test with `DOM.getNodeForLocation`
+and click only if the hit node is the candidate or a descendant that isn't `a[href]`/form control. Treat `<button>` with no `type` inside a `<form>`
+as submit (the HTML default). Listen for `Page.frameRequestedNavigation`/`frameNavigated` and abort + note if one fires. Fixture: a
+tab below the fold, a carousel whose centre is a link, and a typeless button in a form; assert the expected hit/skip.
+
+**F34 · low · open · motion stage is slow on treg (481 s, a 900 s timeout).** Profile it; most time is likely fixed sleeps
+(700 ms per click, 400/200 ms per hover, scroll steps). Wait on events (animationStarted / recorder drain), not fixed sleeps, and cap scroll-enter steps.
+Target: under 120 s per site.
+
 ## 2026-11-19 · S2 approved (owner)
 
 Owner: "the font is okay. everything is fine." S2 accepted as built. F32 closed as **won't fix (owner)**: the weight-only

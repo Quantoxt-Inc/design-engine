@@ -3,6 +3,17 @@
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
 
+
+## 2026-11-19 · F31 + S2 reviewed (overseer)
+
+F31 fixed: the 5 probes plus 2 more (data:image/svg+xml in `<image>`, `style` with `url(javascript:)`, upper-case `ONLOAD`) all come out clean.
+S2 is held for the owner's taste verdict. Studio on http://127.0.0.1:4495. Overseer notes for the owner:
+- **F32 · medium · spec error (overseer's).** The vendored `bricolage-latin.woff2` (from the motion studio) has no `wdth` axis: fc-query shows
+  weight instances only, all width 100. Every `font-stretch: 75%` does nothing, so titles and figures are not condensed. Fix (pending owner): vendor the
+  full Bricolage Grotesque variable font (OFL, google/fonts repo, axes opsz/wdth/wght) or drop the condensed idea.
+- Margin figure numbers (`01`, `02`) are small and pale, not the "big" figures the spec asks for.
+- The colour-row button `213◻` (highlight N boxes) reads as a broken glyph; it needs a word or a tooltip.
+
 ## 2026-11-19 · S2 done (builder, one commit; awaiting owner verdict on taste)
 
 Rebuilt the studio per the owner's S2 spec, in Brave via browse with a

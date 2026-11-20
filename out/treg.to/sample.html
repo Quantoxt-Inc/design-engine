@@ -5,152 +5,279 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>treg.to — sample rebuilt from DESIGN.md</title>
 <style>
-  /* Faces the page actually loaded (reference only, never ship). */
   @font-face{font-family:"DM Mono";src:url("assets/fonts/dm-mono-4.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
   @font-face{font-family:"DM Mono";src:url("assets/fonts/dm-mono-6.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap}
   @font-face{font-family:"Geist Pixel";src:url("assets/fonts/geist-pixel-8.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+  @font-face{font-family:"Inter";src:url("assets/fonts/inter-15.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
   :root{
     --canvas:#f8f8f8; --surface:#ffffff; --panel:#fbfaf7; --ink:#1a1a1a;
     --muted:#7c7c7c; --key:#000000; --teal:#2ca5b5; --green:#31c069;
     --coral:#fc6a44; --pink:#e73c75; --blue:#2b8bfd; --on-dark:#ffffff;
+    --wash:#bdd1c6;
   }
   *{box-sizing:border-box;margin:0}
   body{background:var(--canvas);color:var(--ink);
-    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.85}
+    font-family:"Inter",sans-serif;font-size:16px;font-weight:400;line-height:1.85}
   .wrap{max-width:1240px;margin:0 auto;padding:0 24px}
-  .nav{background:var(--canvas);color:var(--ink);padding:10px 16px;
-    display:flex;gap:16px;align-items:center}
-  .nav b{font-family:"Geist Pixel",monospace;font-size:16px;font-weight:400}
-  .nav .cta{background:var(--ink);color:var(--on-dark);border-radius:8px;padding:10px 16px}
-  .hero{text-align:center;padding:80px 24px 40px}
-  .hero .mark{font-family:"Geist Pixel",monospace;font-size:300px;font-weight:400;line-height:1}
+  .nav{background:var(--canvas);padding:10px 16px;
+    display:flex;gap:16px;align-items:center;max-width:1240px;margin:0 auto}
+  .nav .brand{display:flex;gap:8px;align-items:center;
+    font-family:"DM Mono",monospace;font-size:16px;font-weight:500;line-height:1.55}
+  .nav .brand img{height:16px;width:16px}
+  .nav .sp{flex-grow:1}
+  .nav a{color:var(--ink);text-decoration:none;
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.85}
+  .nav a img{height:12px;width:12px;vertical-align:middle}
+  .nav .cta{background:var(--ink);color:var(--on-dark);border-radius:999px;
+    padding:10px 16px;font-family:"DM Mono",monospace;font-size:12px;font-weight:500;line-height:1.55}
+  .hero{position:relative;text-align:center;padding:40px 24px 24px;overflow:hidden;
+    background:radial-gradient(circle at 50% 38%, var(--wash) 0%, var(--canvas) 70%)}
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background-image:radial-gradient(var(--wash) 1px, transparent 1px);
+    background-size:24px 24px}
+  .hero > *{position:relative}
+  .pill{display:inline-block;border:1px solid var(--wash);border-radius:999px;
+    padding:10px 16px;background:var(--surface);
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:400;line-height:1.55}
   .hero h1{font-family:"Geist Pixel",monospace;font-size:54.72px;font-weight:400;
-    line-height:1.1;margin-top:24px}
-  .caret{display:inline-block;width:8px;height:16px;background:var(--teal);
-    animation:blink 1.15s steps(1) infinite}
-  @keyframes blink{50%{opacity:0}}
-  .chips{display:flex;gap:8px;justify-content:center;margin-top:24px;flex-wrap:wrap}
-  .chip{background:var(--surface);color:var(--ink);border-radius:8px;
-    padding:10px 16px;display:flex;gap:8px;align-items:center}
-  .chip img{height:16px;width:auto}
-  .routes{max-width:1240px;margin:40px auto 0;padding:0 24px}
-  .routes path{fill:none;stroke-width:2;stroke-dasharray:100;
+    line-height:1.1;margin:24px 0 0}
+  .sub{margin:16px 0 0;font-size:16px;font-weight:400;line-height:1.85;color:var(--muted)}
+  .sub img{height:16px;width:16px;vertical-align:middle}
+  .cols{position:relative;max-width:1240px;margin:40px auto 0;padding:0 24px;
+    display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:start;text-align:left}
+  .routes{position:absolute;inset:0;pointer-events:none}
+  .routes svg{height:100%;width:100%}
+  .routes path{fill:none;stroke:#2ca5b5;stroke-width:1;opacity:.35;stroke-dasharray:100;
     animation:gateway-flow 3.5s linear infinite}
   @keyframes gateway-flow{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-  .gate{max-width:1240px;margin:40px auto 0;aspect-ratio:539/425;
-    background:url("refs/k2.frames.png") no-repeat;background-size:300% 300%}
-  .figcap{max-width:1240px;margin:8px auto 0;padding:0 24px;
-    color:var(--muted);font-size:10.5px;line-height:1.55}
-  .keypanel{background:var(--ink);color:var(--on-dark);border-radius:8px;
-    margin:40px auto;max-width:1240px;padding:10px 16px;
+  .klabel{font-family:"DM Mono",monospace;font-size:10.5px;font-weight:600;
+    line-height:1.25;letter-spacing:-0.2px;color:var(--muted)}
+  .klabel.teal{color:var(--teal);text-align:right}
+  .agent{background:var(--surface);border-radius:8px;padding:10px 16px;
+    display:flex;gap:8px;align-items:center;margin-top:8px;
     animation:enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both}
-  @keyframes enter{from{opacity:0;transform:translateY(6px)}}
-  .keypanel .mono-tag{font-size:10.5px;font-weight:600;line-height:1.55}
-  .label{font-size:10.5px;font-weight:600;line-height:1.25;letter-spacing:-0.2px;
-    color:var(--muted);max-width:1240px;margin:40px auto 0;padding:0 24px}
-  .grid{max-width:1240px;margin:0 auto;padding:16px 24px 0;display:grid;
-    grid-template-columns:repeat(4,1fr);gap:16px}
-  .tool{background:var(--surface);color:var(--ink);border-radius:8px;
-    padding:10px 16px;animation:enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both}
+  .agent img{height:32px;width:32px}
+  .agent b{display:block;font-size:17px;font-weight:650;line-height:1.55;letter-spacing:-0.425px}
+  .agent span{display:block;font-family:"DM Mono",monospace;font-size:10.5px;
+    font-weight:400;line-height:1.55;color:var(--muted)}
+  .gate{width:282px;margin:0 auto;aspect-ratio:272/215;
+    background:url("refs/k2.frames.png") no-repeat;background-size:300% 300%}
+  .chip{display:inline-block;background:var(--surface);border-radius:8px;
+    padding:10px 16px;margin-top:16px;
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.55}
+  .chip .g{color:var(--green)}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .tool{background:var(--surface);border-radius:8px;padding:10px 16px;
+    text-align:center;animation:enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both}
   .tool:nth-child(2){animation-delay:120ms}
   .tool:nth-child(3){animation-delay:240ms}
-  .tool:nth-child(4){animation-delay:120ms}
-  .tool h3{font-size:12px;font-weight:500;line-height:1.55}
-  .tool .dot{display:inline-block;width:8px;height:8px;border-radius:999px;margin-right:8px}
-  .tape{overflow:hidden;white-space:nowrap;margin:40px 0 0;padding:10px 16px;
-    background:var(--surface);color:var(--muted);font-size:10.5px;line-height:1.55}
-  .tape span{display:inline-block;animation:kwslide 36s linear infinite}
+  .tool .logo{height:32px;width:32px;margin:0 auto;border-radius:8px;
+    background:var(--canvas);color:var(--muted);
+    font-family:"DM Mono",monospace;font-size:16px;font-weight:500;line-height:1.85;display:flex;align-items:center;justify-content:center}
+  .tool img.logo{display:block;object-fit:contain;background:var(--surface)}
+  .tool b{display:block;margin-top:8px;font-size:16px;font-weight:400;line-height:1.85}
+  .tend{margin-top:16px;text-align:right;
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:400;line-height:1.55;color:var(--muted)}
+  .tend .g{color:var(--green)}
+  @keyframes enter{from{opacity:0;transform:translateY(6px)}}
+  @keyframes blink{50%{opacity:0}}
+  .caret{display:inline-block;width:8px;height:16px;background:var(--teal);
+    animation:blink 1.15s steps(1) infinite}
+  .darkbar{background:var(--key);color:var(--on-dark);border-radius:16px;
+    max-width:640px;margin:24px auto 0;padding:10px 16px}
+  .darkbar .t{text-align:center;font-size:16px;font-weight:400;line-height:1.85}
+  .darkbar .t img{height:16px;width:16px;vertical-align:middle}
+  .darkbar .row{display:flex;gap:8px;align-items:center;background:var(--ink);
+    border-radius:8px;padding:10px 16px;margin-top:8px;
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.55}
+  .darkbar .copy{margin-left:auto;background:var(--surface);color:var(--ink);
+    border-radius:8px;padding:10px 16px;font-weight:500}
+  .catlabel{text-align:center;margin:80px 0 0;
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:600;
+    line-height:1.25;letter-spacing:-0.2px;color:var(--muted)}
+  .group{max-width:1240px;margin:40px auto 0;padding:0 24px}
+  .group h2{font-size:17px;font-weight:650;line-height:1.55;letter-spacing:-0.425px;
+    display:flex;gap:16px;align-items:center}
+  .group h2::after{content:"";flex-grow:1;height:1px;background:var(--wash)}
+  .grid{margin:16px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:var(--surface);border-radius:8px;padding:10px 16px;
+    display:flex;gap:8px;align-items:center;
+    animation:enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both}
+  .card .logo{height:32px;width:32px;border-radius:8px;background:var(--canvas);
+    color:var(--muted);text-align:center;flex-shrink:0;
+    font-family:"DM Mono",monospace;font-size:16px;font-weight:500;line-height:1.85;display:flex;align-items:center;justify-content:center}
+  .card b{display:block;font-size:13px;
+    font-weight:550;line-height:1.55}
+  .card span{display:block;font-family:"DM Mono",monospace;font-size:10.5px;
+    font-weight:400;line-height:1.55;color:var(--muted)}
+  .card span s{text-decoration:line-through}
+  .card .oauth{flex-shrink:0;background:var(--panel);color:var(--ink);
+    border-radius:8px;padding:2px 8px;
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:500;line-height:1.55}
+  .tape{overflow:hidden;white-space:nowrap;margin:40px 0 0;
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:400;
+    line-height:1.55;color:var(--muted)}
+  .tape span{display:inline-block;opacity:.6;animation:kwslide 36s linear infinite}
   @keyframes kwslide{to{transform:translateX(-50%)}}
-  .section{max-width:1240px;margin:80px auto 0;padding:0 24px}
-  .section h2{font-family:"Geist Pixel",monospace;font-size:46px;font-weight:400;
-    line-height:1.15}
-  .section p{color:var(--muted);font-size:12px;margin-top:16px;max-width:640px}
-  .keywall{display:flex;gap:8px;margin-top:24px;flex-wrap:wrap}
-  .keywall img{height:24px;width:auto;background:var(--surface);
-    border-radius:8px}
-  .fee{background:var(--key);color:var(--on-dark);border-radius:8px;
-    padding:10px 16px;margin-top:24px;text-align:center}
-  .foot{background:var(--key);color:var(--on-dark);padding:40px;margin-top:80px;
+  .fee{max-width:1240px;margin:80px auto 0;padding:0 24px;text-align:center}
+  .fee h2{font-family:"Geist Pixel",monospace;font-size:46px;font-weight:400;line-height:1.15}
+  .fee .bar{background:var(--ink);color:var(--on-dark);border-radius:8px;
+    padding:10px 16px;margin:24px auto 0;max-width:640px;
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.85}
+  .fee .bar .g{color:var(--green)}
+  .fee p{margin-top:16px;color:var(--muted);
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:400;line-height:1.55}
+  .foot{background:var(--key);color:var(--on-dark);margin-top:80px;padding:40px 24px;
     text-align:center}
-  .foot .mark{font-family:"Geist Pixel",monospace;font-size:120px;font-weight:400;line-height:1}
-  .foot p{font-size:10.5px;line-height:1.55;color:var(--on-dark);margin-top:16px}
+  .foot .cta-line{max-width:640px;margin:0 auto;font-size:16px;font-weight:400;line-height:1.85}
+  .foot .cta-row{margin-top:24px;display:flex;gap:8px;justify-content:center}
+  .foot .cta-w{background:var(--surface);color:var(--ink);border-radius:999px;
+    padding:10px 16px;font-family:"DM Mono",monospace;font-size:12px;font-weight:500;line-height:1.55}
+  .foot .cta-o{border:1px solid #ffffff;border-radius:999px;
+    padding:10px 16px;font-family:"DM Mono",monospace;font-size:12px;font-weight:500;line-height:1.55}
+  .foot .cta-sub{max-width:1240px;margin:24px auto 0;color:var(--on-dark);
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.55}
+  .foot .cta-sub b{font-weight:500}
+  .foot .cols5{max-width:1240px;margin:0 auto;display:grid;
+    grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr;gap:16px;text-align:left}
+  .foot h3{font-family:"DM Mono",monospace;font-size:10.5px;font-weight:600;
+    line-height:1.25;letter-spacing:-0.2px;color:var(--on-dark)}
+  .foot li{list-style:none;margin-top:8px;
+    font-family:"DM Mono",monospace;font-size:12px;font-weight:400;line-height:1.55;color:var(--on-dark)}
+  .foot ul{padding:0}
+  .foot .mark{font-family:"Geist Pixel",monospace;font-size:300px;font-weight:400;
+    line-height:1;margin-top:40px}
+  .figcap{max-width:1240px;margin:8px auto 0;padding:0 24px;color:var(--muted);
+    font-family:"DM Mono",monospace;font-size:10.5px;font-weight:400;line-height:1.55}
   @media (max-width:900px){
-    .hero .mark{font-size:168.96px}
-    .hero h1{font-size:30px}
+    .cols{grid-template-columns:1fr}
     .grid{grid-template-columns:repeat(2,1fr)}
-  }
-  @media (max-width:560px){
-    .hero .mark{font-size:120px}
-    .hero h1{font-size:28px}
-    .section h2{font-size:28px}
+    .hero h1{font-size:30px}
+    .fee h2{font-size:28px}
     .foot .mark{font-size:120px}
   }
 </style>
 </head>
 <body>
-  <nav class="nav"><b>treg</b><span>Catalog</span><span>Sign in</span><span class="cta">Start free</span></nav>
+  <nav class="nav">
+    <span class="brand"><img src="assets/svg/decoration/s1.svg" alt="treg logo">treg</span>
+    <span class="sp"></span>
+    <a href="#"><img src="assets/svg/icon/s2.svg" alt=""> Repo</a>
+    <a href="#"><img src="assets/svg/decoration/s3.svg" alt=""> Community</a>
+    <a href="#">Tools</a>
+    <a href="#">Catalog</a>
+    <a href="#">Sign in</a>
+    <span class="cta">Start free</span>
+  </nav>
   <header class="hero">
-    <div class="mark">treg</div>
-    <h1>OpenRouter for agent tools <span class="caret"></span></h1>
-    <div class="chips">
-      <span class="chip"><img src="assets/images/i2.svg" alt="Codex">Codex</span>
-      <span class="chip"><img src="assets/images/i3.svg" alt="OpenClaw">OpenClaw</span>
-      <span class="chip"><img src="assets/images/i10.svg" alt="Hermes">Hermes</span>
-      <span class="chip"><img src="assets/images/i11.svg" alt="opencode">opencode</span>
+    <span class="pill">4,200+ endpoints &middot; 136 providers &middot; open source &#8599;</span>
+    <h1>OpenRouter for agent tools</h1>
+    <p class="sub">Turn <img src="assets/images/i1.svg" alt="Claude Code"> <img src="assets/images/i2.svg" alt="Codex"> <img src="assets/images/i3.svg" alt="OpenClaw"> into an SDR<span class="caret"></span></p>
+    <div class="cols">
+      <svg class="routes" viewBox="0 0 1240 600" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M300 120 C 450 120 480 300 610 300"></path>
+        <path d="M940 120 C 820 120 770 300 650 300"></path>
+      </svg>
+      <div>
+        <div class="klabel">AGENT</div>
+        <div class="agent">
+          <img src="assets/images/i1.svg" alt="Claude Code">
+          <div><b>Claude Code</b><span>agent:media-buyer</span></div>
+        </div>
+      </div>
+      <div style="text-align:center">
+        <div class="gate" role="img" aria-label="gateway sculpture canvas"></div>
+        <div class="chip">$ treg call googleads.campaign.update <span class="g">&checkmark; 200</span></div>
+      </div>
+      <div>
+        <div class="klabel teal">THE MEDIA-BUYING TOOLBELT</div>
+        <div class="tools">
+          <div class="tool"><img class="logo" src="assets/images/i33.png" alt="Google Ads"><b>Google Ads</b></div>
+          <div class="tool"><div class="logo">M</div><b>Meta Ads</b></div>
+          <div class="tool"><div class="logo">T</div><b>TikTok Ads</b></div>
+          <div class="tool"><div class="logo">M</div><b>Microsoft</b></div>
+          <div class="tool"><div class="logo">P</div><b>Pinterest</b></div>
+          <div class="tool"><div class="logo">S</div><b>Snapchat</b></div>
+        </div>
+        <div class="tend">+150 endpoints</div>
+        <div class="tend"><span class="g">read and write</span> &middot; OAuth stays in treg</div>
+      </div>
     </div>
   </header>
-  <div class="routes">
-    <svg viewBox="0 0 1240 80" width="100%" aria-hidden="true">
-      <path d="M0 20 H1240" stroke="#2ca5b5"></path>
-      <path d="M0 40 H1240" stroke="#31c069"></path>
-      <path d="M0 60 H1240" stroke="#2b8bfd"></path>
-    </svg>
-  </div>
-  <div class="gate" id="gate" role="img" aria-label="gateway sculpture canvas"></div>
-  <p class="figcap">gateway sculpture region, canvas k2: refs/k2.frames.png, 8 frames, one every 0.5 seconds. The WebGL particle field needs its captured point attributes, so it plays here as stepped frames.</p>
-  <div class="wrap"><div class="keypanel"><span class="mono-tag">treg_live_ &#183;&#183;&#183;&#183; one unified key.</span></div></div>
-  <div class="label">KEYWORD &amp; RANK TRACKING</div>
-  <section class="grid">
-    <div class="tool"><h3><i class="dot" style="background:#2ca5b5"></i>Keyword volume &amp; ideas</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#31c069"></i>Competitor keywords</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#fc6a44"></i>Rank tracking</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#2b8bfd"></i>Keyword difficulty</h3></div>
-  </section>
-  <div class="label">AI VISIBILITY</div>
-  <section class="grid">
-    <div class="tool"><h3><i class="dot" style="background:#e73c75"></i>AI Overview citations</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#2ca5b5"></i>Brand mentions in answers</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#31c069"></i>Client asset tracking</h3></div>
-  </section>
-  <div class="label">PUBLISH ON SOCIALS</div>
-  <section class="grid">
-    <div class="tool"><h3><i class="dot" style="background:#fc6a44"></i>Post to X</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#e73c75"></i>Publish Instagram reels</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#2ca5b5"></i>Post to LinkedIn</h3></div>
-    <div class="tool"><h3><i class="dot" style="background:#2b8bfd"></i>Upload to YouTube</h3></div>
-  </section>
-  <div class="tape"><span>Keyword volume &amp; ideas &#183; Competitor keywords &#183; Rank tracking &#183; Post to X &#183; Post to LinkedIn &#183; Upload to YouTube &#183; Browse all 2,000+ tools &#183;&nbsp;</span><span>Keyword volume &amp; ideas &#183; Competitor keywords &#183; Rank tracking &#183; Post to X &#183; Post to LinkedIn &#183; Upload to YouTube &#183; Browse all 2,000+ tools &#183;&nbsp;</span></div>
-  <section class="section">
-    <h2>One unified key.</h2>
-    <p>Connect your agents to every tool it needs.</p>
-    <div class="keywall">
-      <img src="assets/images/i33.png" alt="provider logo">
-      <img src="assets/images/i36.png" alt="provider logo">
+  <div class="wrap">
+    <div class="darkbar">
+      <div class="t">Give this to your agent <img src="assets/images/i1.svg" alt=""> <img src="assets/images/i2.svg" alt=""> <img src="assets/images/i3.svg" alt=""> <img src="assets/images/i10.svg" alt=""> <img src="assets/images/i11.svg" alt=""> <img src="assets/images/i12.svg" alt=""></div>
+      <div class="row"><span>$ set up treg &rarr; https://treg.to/llms.txt</span><span class="copy">copy</span></div>
     </div>
-    <p>Find the best model.</p>
+  </div>
+  <p class="figcap">gateway sculpture region, canvas k2: refs/k2.frames.png, 8 frames, one every 0.5 seconds. The WebGL particle field needs its captured point attributes, so it plays here as stepped frames.</p>
+  <div class="catlabel">THE CATALOG &middot; 4,200+ ENDPOINTS &middot; ONE KEY</div>
+  <section class="group">
+    <h2>Keyword &amp; rank tracking</h2>
+    <div class="grid">
+      <div class="card"><div class="logo">S</div><div><b>Keyword volume &amp; ideas</b><span>Semrush &rarr; <s>$139/mo</s></span></div></div>
+      <div class="card"><div class="logo">S</div><div><b>Competitor keywords</b><span>Serpstat &rarr; <s>$69/mo</s></span></div></div>
+      <div class="card"><div class="logo">S</div><div><b>Domain &amp; ad history</b><span>SpyFu &rarr; <s>$39/mo</s></span></div></div>
+      <div class="card"><div class="logo">D</div><div><b>Keyword difficulty</b><span>DataForSEO Labs</span></div></div>
+      <div class="card"><div class="logo">S</div><div><b>Live SERP results</b><span>SerpApi &rarr; <s>$75/mo</s></span></div></div>
+      <div class="card"><div class="logo">S</div><div><b>Rank tracking</b><span>SE-Ranking &rarr; <s>$65/mo</s></span></div></div>
+      <div class="card"><div class="logo">S</div><div><b>Search Console</b><span>SEOTesting &rarr; <s>$40/mo</s></span></div><span class="oauth">OAuth</span></div>
+      <div class="card"><div class="logo">S</div><div><b>GA4 sessions &amp; goals</b><span>Supermetrics &rarr; <s>$69/mo</s></span></div><span class="oauth">OAuth</span></div>
+    </div>
   </section>
-  <section class="section">
-    <h2>Expert tool for everything.</h2>
+  <section class="group">
+    <h2>Backlinks &amp; authority</h2>
+    <div class="grid">
+      <div class="card"><div class="logo">M</div><div><b>Backlinks &amp; anchors</b><span>Moz &rarr; <s>$99/mo</s></span></div></div>
+      <div class="card"><div class="logo">M</div><div><b>Trust &amp; citation flow</b><span>Majestic &rarr; <s>$60/mo</s></span></div></div>
+      <div class="card"><div class="logo">D</div><div><b>Referring domains</b><span>DataForSEO Backlinks</span></div></div>
+      <div class="card"><div class="logo">c</div><div><b>Broken-link audit</b><span>crawl-endpoints</span></div></div>
+    </div>
   </section>
-  <section class="section">
-    <h2>No subscription, pay for results.</h2>
-    <div class="fee">0% additional fee.</div>
+  <section class="group">
+    <h2>AI visibility</h2>
+    <div class="grid">
+      <div class="card"><div class="logo">S</div><div><b>AI Overview citations</b><span>SerpApi &rarr; <s>$75/mo</s></span></div></div>
+      <div class="card"><div class="logo">B</div><div><b>Brand mentions in answers</b><span>no-official-API</span></div></div>
+      <div class="card"><div class="logo">C</div><div><b>Cited-source tracking</b><span>no-official-API</span></div></div>
+      <div class="card"><div class="logo">W</div><div><b>Where LLMs source it</b><span>rate-limited</span></div></div>
+    </div>
   </section>
-  <footer class="foot"><div class="mark">treg</div><p>no subscription. pay for results.</p></footer>
+  <div class="catlabel">THE CATALOG &middot; 4,200+ ENDPOINTS &middot; ONE KEY</div>
+  <div class="tape"><span>Creator analytics &middot; not-exposed-publicly &middot; Follower &amp; profile graph &middot; API-app-review &middot; Subreddit posts &middot; rate-limited &middot; LinkedIn posts &amp; pages &middot; partner-only &middot;&nbsp;</span><span>Creator analytics &middot; not-exposed-publicly &middot; Follower &amp; profile graph &middot; API-app-review &middot; Subreddit posts &middot; rate-limited &middot; LinkedIn posts &amp; pages &middot; partner-only &middot;&nbsp;</span></div>
+  <section class="group">
+    <h2>Publish on socials</h2>
+    <div class="grid">
+      <div class="card"><div class="logo">X</div><div><b>Post to X</b><span>Postiz &rarr; $29/mo</span></div><span class="oauth">OAuth</span></div>
+      <div class="card"><div class="logo">I</div><div><b>Publish Instagram reels</b><span>Postiz &rarr; $29/mo</span></div><span class="oauth">OAuth</span></div>
+      <div class="card"><div class="logo">L</div><div><b>Post to LinkedIn</b><span>Postiz &rarr; $29/mo</span></div><span class="oauth">OAuth</span></div>
+      <div class="card"><div class="logo">Y</div><div><b>Upload to YouTube</b><span>Postiz &rarr; $29/mo</span></div><span class="oauth">OAuth</span></div>
+    </div>
+  </section>
+  <section class="fee">
+    <h2>0% additional fee.</h2>
+    <div class="bar">$ provider rate + <span class="g">$0.000 markup</span> = your price</div>
+    <p>&rsaquo; we earn on volume pricing with vendors - not on you</p>
+  </section>
+  <footer class="foot">
+    <p class="cta-line">One command in your agent, and it can do the job - with your keys, its own identity, and a bill you can read.</p>
+    <div class="cta-row"><span class="cta-w">Start free</span><span class="cta-o">GitHub</span></div>
+    <p class="cta-sub">Building an API or a skill worth sharing? <u>List your tool in the catalog &#8599;</u> - it&#8217;s open source.</p>
+    <p class="cta-sub"><b>100% open source</b> &middot; Apache 2.0 &nbsp; <b>4,200+ endpoints</b> priced up front &nbsp; credentials injected server-side, <b>never on a machine</b></p>
+    <div class="cols5">
+      <div><h3>&nbsp;</h3><ul><li>treg</li><li>100% open source</li></ul></div>
+      <div><h3>EXPLORE</h3><ul><li>Tools</li><li>Catalog</li><li>Enrich Arena</li><li>Use cases</li><li>Workflows</li><li>Showcase</li><li>Rankings</li><li>GTM playbook</li><li>Agents</li><li>Blog</li></ul></div>
+      <div><h3>BUILD</h3><ul><li>Docs</li><li>API</li><li>llms.txt</li><li>GitHub &#8599;</li></ul></div>
+      <div><h3>COMPANY</h3><ul><li>Resources</li><li>Support</li><li>Terms</li><li>Privacy</li></ul></div>
+      <div><h3>COMPARE</h3><ul><li>treg vs Clay</li><li>treg vs Composio</li><li>treg vs Zapier MCP</li><li>treg vs Apify</li><li>treg vs OpenRouter</li><li>All comparisons &rarr;</li></ul></div>
+      <div><h3>COMMUNITY</h3><ul><li>Discord &#8599;</li><li>X &#8599;</li></ul></div>
+    </div>
+    <div class="mark">treg</div>
+  </footer>
 <script>
   // Stepped sprite: k2 region frame sheet, 3-column grid, 8 frames, one every 0.5 seconds.
   (function () {
-    var el = document.getElementById('gate');
+    var el = document.querySelector('.gate');
     var n = 8, cols = 3, i = 0;
     function tick() {
       i = (i + 1) % n;

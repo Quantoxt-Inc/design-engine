@@ -83,6 +83,26 @@ test('components.html: banner hidden, hand-written clusters (subset)', async () 
   }
 }, { timeout: 120000 });
 
+test('F49: a CTA panel and stacked links are not nav; a header link row is', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/nav-cta.html`, { kind: 'live' });
+  try {
+    await handle.page.setViewportSize({ width: 1440, height: 900 });
+    await new Promise((r) => setTimeout(r, 600));
+    const rows = await captureSnapshotTable(handle.cdp);
+    const { components } = extractComponents(rows, {});
+    const navs = components.filter((c) => c.name === 'nav');
+    // Exactly one nav: the top link row. The CTA header (2 links, y>2000)
+    // and the stacked-links header (no row) are rejected.
+    assert.equal(navs.length, 1, `one nav, got ${JSON.stringify(navs.map((c) => [c.id, c.bbox, c.items]))}`);
+    assert.equal(navs[0].items, 4);
+    assert.ok(navs[0].bbox[1] < 200, 'the kept nav lives in the header region');
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 120000 });
+
 test('cropRegions clips to the image and skips empty regions', () => {
   const png = new PNG({ width: 100, height: 100 });
   png.data.fill(7);

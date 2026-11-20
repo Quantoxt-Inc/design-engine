@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>type fallback fixture</title>
+<style>
+  @font-face {
+    /* NOTE: this file's internal family name really is "Space Grotesk
+       Light" (it is a renamed vendor file), so the @font-face must use the
+       true name: the platform reports the true name, not the alias. */
+    font-family: "Space Grotesk Light";
+    src: url("fonts/de-test.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  html, body { margin: 0; background: #ffffff; color: #0b0b0f; }
+  /* Stack whose first face does not exist: must render the webfont. */
+  #good { font-family: "__de_missing_face_1", "Space Grotesk Light", monospace; font-size: 20px; }
+  /* Stack whose first face does not exist and no webfont follows: the
+     browser falls back to a local face — never the missing name. */
+  #fallback { font-family: "__de_missing_face_2", monospace; font-size: 16px; }
+</style></head>
+<body>
+  <main>
+    <p id="good">The quick brown fox jumps over the lazy dog 0123456789</p>
+    <p id="fallback">Pack my box with five dozen liquor jugs 0123456789</p>
+  </main>
+</body></html>

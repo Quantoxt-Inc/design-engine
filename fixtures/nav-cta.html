@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>nav vs CTA fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #0b0b0f; }
+  nav#real { display: flex; gap: 24px; padding: 16px 32px; }
+  nav#real a { font-size: 14px; color: #0b0b0f; }
+  header#cta { margin-top: 2200px; padding: 64px 32px; background: #101014; color: #ffffff; }
+  header#cta a.btn { display: inline-block; padding: 12px 24px; margin-right: 12px; }
+  header#vert { margin-top: 200px; padding: 32px; }
+  header#vert a { display: block; padding: 8px 0; font-size: 14px; }
+  .spacer { height: 1200px; }
+</style></head>
+<body>
+  <nav id="real"><a href="#">Home</a><a href="#">Docs</a><a href="#">Blog</a><a href="#">About</a></nav>
+  <div class="spacer"></div>
+  <!-- CTA panel: heading + paragraph + two buttons. Not a nav (only 2 links,
+       not a link row, far below the header region). -->
+  <header id="cta">
+    <h2>Start free today</h2>
+    <p>Everything you need to ship faster.</p>
+    <a class="btn" href="#">Start free</a><a class="btn" href="#">GitHub</a>
+  </header>
+  <!-- Four stacked links: enough links, but not a row. Not a nav either. -->
+  <header id="vert">
+    <a href="#">One</a><a href="#">Two</a><a href="#">Three</a><a href="#">Four</a>
+  </header>
+</body></html>

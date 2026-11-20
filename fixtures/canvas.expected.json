@@ -11,7 +11,7 @@
     "linkDist": 120,
     "lineMean": 78.33
   },
-  "webgl": { "count": 1, "uniforms": ["uTime", "uRes"], "fragHas": "uTime" },
+  "webgl": { "count": 2, "uniforms": ["uTime", "uRes"], "fragHas": "uTime" },
   "lottie": { "count": 1, "version": "5.7.4", "frames": 30, "layers": 2 },
   "rive": { "count": 1 }
 }

@@ -14,6 +14,7 @@ import { GRAPHICS_SCRIPT } from '../lib/graphics/collect.mjs';
 import { extractGraphics } from '../lib/graphics/index.mjs';
 import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
 import { sanitizeSvg, resolveUses, extractSvgs } from '../lib/graphics/svg.mjs';
+import { extractFonts } from '../lib/graphics/fonts.mjs';
 import { canonicalSvg } from '../lib/graphics/normalize.mjs';
 import { matchIcon, aggregateSetGuess } from '../lib/graphics/icons.mjs';
 import { parseGradient, splitLayers, linkStops, reconstruct } from '../lib/graphics/gradients.mjs';
@@ -129,6 +130,11 @@ test('F31: allowlist sanitizer kills the 5 overseer probes', () => {
   const good = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 12h14" stroke-width="2"/><text x="1" y="2" font-size="9">Hi</text></svg>';
   const once = sanitizeSvg(good);
   assert.ok(/<path/.test(once) && /<text/.test(once) && /Hi/.test(once), `legit content survives: ${once}`);
+  // F50: case-sensitive names keep their spelling, or browsers ignore them
+  // (saved s1/s5 rendered as clipped quarter shapes on `viewbox`).
+  assert.ok(/viewBox="0 0 24 24"/.test(once), `viewBox case kept: ${once}`);
+  const filt = sanitizeSvg('<svg viewBox="0 0 10 10"><filter id="b"><feGaussianBlur stdDeviation="2"/></filter><rect filter="url(#b)" width="9" height="9"/></svg>');
+  assert.ok(/<feGaussianBlur/.test(filt) && /stdDeviation="2"/.test(filt), `filter primitives keep case: ${filt}`);
   assert.equal(sanitizeSvg(once), once, 'sanitize output is stable');
   // External refs die, local + image data refs live.
   const refs = sanitizeSvg('<svg><use href="https://evil/x.svg#y"/><use href="#ok"/><image href="http://evil/x.png"/><image href="data:image/png;base64,iVBORw0KGgo="/></svg>');
@@ -156,8 +162,13 @@ test('matchIcon: exact lucide hit scores 1, unknown paths say unknown', () => {
   assert.equal(miss.set_guess, 'unknown');
   assert.ok(miss.runnerup, 'runner-up still reported');
   assert.ok(miss.score < 0.6, `below threshold, got ${miss.score}`);
-  const agg = aggregateSetGuess([hit, hit, miss]);
+  // F50: a set needs ≥ 3 matched icons. Two confident hits name nothing.
+  const agg2 = aggregateSetGuess([hit, hit, miss]);
+  assert.equal(agg2.set_guess, null);
+  assert.ok(/not enough icons/.test(agg2.note || ''), `note explains, got ${agg2.note}`);
+  const agg = aggregateSetGuess([hit, hit, hit, miss]);
   assert.equal(agg.set_guess, 'lucide');
+  assert.equal(agg.matched, 3);
   assert.equal(agg.runnerup, null);
 });
 
@@ -175,6 +186,24 @@ test('parseGradient handles layered radial stacks with transparent stops', () =>
   const css2 = reconstruct(g, linked);
   assert.ok(/^radial-gradient\(circle at 20% 30%, #ff5c00 0%, #ff5c0000 60%\)$/.test(css2), css2);
   assert.equal(parseGradient('url("img-tile.png")'), null, 'url() layers are not gradients');
+});
+
+test('F44: font status is the best across the family, not the first face', () => {
+  const styleSheets = [{
+    url: 'a.css',
+    text: '@font-face { font-family: "Fam"; font-weight: 300; src: url("f300.woff2"); }'
+      + '@font-face { font-family: "Fam"; font-weight: 500; src: url("f500.woff2"); }',
+  }];
+  // First-listed face unused, second face loaded: old code read "unloaded".
+  const loaded = [
+    { family: 'Fam', weight: '300', style: 'normal', status: 'unloaded' },
+    { family: 'Fam', weight: '500', style: 'normal', status: 'loaded' },
+  ];
+  const { fonts } = extractFonts({ styleSheets, loaded, bodies: [], pageUrl: 'http://x/' });
+  assert.equal(fonts.length, 2);
+  assert.ok(fonts.every((f) => f.status === 'loaded'), `both report loaded, got ${fonts.map((f) => f.status)}`);
+  const none = extractFonts({ styleSheets, loaded: [], bodies: [], pageUrl: 'http://x/' });
+  assert.ok(none.fonts.every((f) => f.status === 'not-loaded'));
 });
 
 test('logo walls: same-height small images sharing a band read as logos', async () => {

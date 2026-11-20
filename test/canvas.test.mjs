@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { openPage } from '../lib/browser.mjs';
 import { extractGraphics } from '../lib/graphics/index.mjs';
-import { CANVAS_SNAPSHOT_SCRIPT, GRAPHICS_TAKE_SCRIPT, summarizeThree, captureCanvasSheets } from '../lib/graphics/canvas.mjs';
+import { CANVAS_SNAPSHOT_SCRIPT, GRAPHICS_TAKE_SCRIPT, summarizeThree, summarizeWebgl, captureCanvasSheets } from '../lib/graphics/canvas.mjs';
 import { serve } from './helpers/server.mjs';
 import { assertSubset } from './helpers/assert.mjs';
 
@@ -77,6 +77,21 @@ test('canvas.html matches hand-written canvas.expected.json (subset)', async () 
     assert.ok(series[series.length - 1][1] > series[0][1], 'uTime rises across frames');
     // F39: WebGL draw calls are counted (drawArrays per frame here).
     assert.ok((w1.draws?.drawArrays || 0) > 0, `drawArrays counted, got ${JSON.stringify(w1.draws)}`);
+    // F45: every program saves BOTH stages (the fixture's second program is
+    // GLSL3: `in vec2` frag, no gl_Position — the old regex classifier dropped
+    // it). Draw counts land on the webgl canvas entries, not just webgl[].
+    for (const w of graphics.webgl) {
+      assert.ok(w.count >= 1, `${w.id} carries its link count`);
+      const vert = files.find((f) => f.rel === w.shaders.find((s) => s.endsWith('.vert')));
+      const frag = files.find((f) => f.rel === w.shaders.find((s) => s.endsWith('.frag')));
+      assert.ok(vert && vert.content.length > 50, `${w.id} saves its vertex stage`);
+      assert.ok(frag && frag.content.length > 50, `${w.id} saves its fragment stage`);
+    }
+    assert.equal(graphics.webgl.length, 2, 'both fixture programs captured');
+    assert.ok(graphics.webgl[1].shaders.some((s) => s.endsWith('.frag')), 'GLSL3 program keeps its frag');
+    const glCanvas = graphics.canvas.find((c) => c.size[0] === 320);
+    assert.ok(glCanvas, 'webgl canvas entry present');
+    assert.ok((glCanvas.draws?.drawArrays || 0) > 0, `canvas entry carries drawArrays, got ${JSON.stringify(glCanvas.draws)}`);
 
     // Lottie structure-checked, rive saved by extension.
     assert.equal(graphics.lottie.length, exp.lottie.count);
@@ -121,6 +136,28 @@ test('canvas frame sheets: refs format, 6-24 frames, 360 px wide', async () => {
     await done();
   }
 }, { timeout: 180000 });
+
+test('F45: summarizeWebgl dedupes identical programs with a count', () => {
+  const { entries, files } = summarizeWebgl(
+    [
+      { vert: 'vert-A', frag: 'frag-B' },
+      { vert: 'vert-A', frag: 'frag-B' },
+      { vert: 'vert-C', frag: null },
+    ],
+    [],
+    { drawArrays: 10, drawElements: 4 },
+  );
+  assert.equal(entries.length, 2, 'identical sources merge');
+  assert.equal(entries[0].count, 2);
+  assert.equal(entries[1].count, 1);
+  assert.deepEqual(entries[0].shaders, ['assets/shaders/w1.vert', 'assets/shaders/w1.frag']);
+  assert.deepEqual(entries[1].shaders, ['assets/shaders/w2.vert']);
+  assert.deepEqual(
+    files.map((f) => f.rel).sort(),
+    ['assets/shaders/w1.frag', 'assets/shaders/w1.vert', 'assets/shaders/w2.vert'],
+  );
+  assert.deepEqual(entries[0].draws, { drawArrays: 10, drawElements: 4 });
+});
 
 test('orphan contexts are reported, not dropped', () => {
   const { graphics } = extractGraphics({

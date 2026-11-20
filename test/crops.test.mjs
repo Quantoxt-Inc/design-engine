@@ -37,6 +37,48 @@ function centerOf(bbox) {
   return [bbox[0] + bbox[2] / 2, bbox[1] + bbox[3] / 2];
 }
 
+test('F49: crops below the fold align with element boxes (crop-align.html)', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/crop-align.html`, { kind: 'live' });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'de-cropalign-'));
+  try {
+    await handle.page.setViewportSize({ width: 1440, height: 900 });
+    await new Promise((r) => setTimeout(r, 600));
+    const shotPath = path.join(tmp, 'aligned.png');
+    const { rows, png } = await snapshotAndStitch(handle, shotPath);
+    const byId = new Map(rows.map((r) => [r.attrs?.id, r]));
+    const pairs = [
+      ['pair1a', '#b4231d'],
+      ['pair2a', '#1a7a2e'],
+      ['pair3a', '#1a3a7a'],
+    ];
+    for (const [id] of pairs) {
+      const row = byId.get(id);
+      assert.ok(row, `row ${id} present`);
+      assert.ok(row.bounds[1] >= 0, `${id} has a page-space box`);
+    }
+    // pair2 sits below the first fold, pair3 near the bottom of the page.
+    assert.ok(byId.get('pair2a').bounds[1] > 900, 'pair2 below the fold');
+    assert.ok(byId.get('pair3a').bounds[1] > 2000, 'pair3 deep on the page');
+    const { crops, skipped } = cropAligned(png, pairs.map(([id]) => ({ id, bbox: byId.get(id).bounds })));
+    assert.deepEqual(skipped, []);
+    assert.equal(crops.length, 3);
+    for (const [id, hex] of pairs) {
+      const crop = crops.find((c) => c.id === id);
+      assert.ok(crop, `crop ${id} produced`);
+      assert.ok(fraction(crop.png, hex) > 0.5, `${id} crop is mostly its own colour`);
+    }
+    // The six buttons also cluster as one component (3 colour variants).
+    const { components, components_minor } = extractComponents(rows, {});
+    const btns = [...components, ...components_minor].find((c) => c.count === 6);
+    assert.ok(btns, 'below-fold buttons cluster with the top pair');
+    assert.equal(btns.variants.length, 3);
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
 test('crops below two viewports match the element after a layout shift (F28)', async () => {
   const { server, port } = await serve(0);
   const handle = await openPage(`http://127.0.0.1:${port}/crops.html`, { kind: 'live' });

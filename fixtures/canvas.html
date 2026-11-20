@@ -86,6 +86,19 @@
     var locT = gl.getUniformLocation(prog, 'uTime');
     var locR = gl.getUniformLocation(prog, 'uRes');
     gl.uniform2f(locR, 320, 240);
+    // Second program with WebGL2-style shaders: the fragment shader declares
+    // `in vec2` inputs and has no gl_Position. The old linkProgram classifier
+    // matched `in\s+vec` as vertex, so this program lost its frag (treg: 19
+    // verts, 3 frags). Stage tracking via createShader must save both stages.
+    // (Invalid under this WebGL1 context — compile fails — but attached
+    // sources are still captured, which is all the instrument needs.)
+    var VERT2 = '#version 300 es\nin vec2 p;\nvoid main(){gl_Position=vec4(p,0.0,1.0);}';
+    var FRAG2 = '#version 300 es\nprecision mediump float;\nuniform float uPhase;\n'
+      + 'in vec2 vUv;\nout vec4 oColor;\nvoid main(){oColor=vec4(0.5+0.5*sin(uPhase),vUv.x*0.0,0.0,1.0);}';
+    var prog2 = gl.createProgram();
+    gl.attachShader(prog2, compile(gl.VERTEX_SHADER, VERT2));
+    gl.attachShader(prog2, compile(gl.FRAGMENT_SHADER, FRAG2));
+    gl.linkProgram(prog2);
     var t0 = performance.now();
     (function tick() {
       gl.uniform1f(locT, (performance.now() - t0) / 1000);

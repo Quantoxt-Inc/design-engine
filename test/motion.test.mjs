@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { openPage } from '../lib/browser.mjs';
 import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { snapshotAndStitch } from '../lib/tokens/align.mjs';
+import { inventoryFromEvents } from '../lib/motion/anim.mjs';
+import { baselineTrigger, LOAD_WINDOW_S } from '../lib/motion/index.mjs';
 import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
 import { extractTokens } from '../lib/tokens/index.mjs';
 import { extractStates } from '../lib/tokens/states.mjs';
@@ -152,6 +154,85 @@ test('motion.html matches hand-written motion.expected.json (subset)', async () 
     await new Promise((resolve) => server.close(resolve));
   }
 }, { timeout: 240000 });
+
+// ---- F46: stagger needs distinct elements + tight spacing ----
+
+function animRows() {
+  const parent = { tag: 'ul', attrs: {}, backendNodeId: 9, bounds: [0, 0, 100, 60] };
+  const rows = [0, 1, 2].map((i) => ({
+    tag: 'li', attrs: {}, bounds: [0, i * 20, 100, 20],
+    backendNodeId: 10 + i, parentRow: parent,
+  }));
+  parent.children = rows;
+  return rows;
+}
+
+function animEvents(ids, starts, { bids = null, name = 'pop', delay = 100, duration = 500 } = {}) {
+  return ids.flatMap((id, i) => [
+    { id, ev: 'created', at: starts[i] - 5 },
+    {
+      id, ev: 'started', at: starts[i],
+      anim: {
+        id, type: 'CSSAnimation', name,
+        source: { backendNodeId: bids ? bids[i] : 10, duration, delay, iterations: 1, direction: 'normal', fill: 'none' },
+      },
+    },
+  ]);
+}
+
+test('F46: same element re-triggered is a repeat with a period, not a stagger', () => {
+  const rows = animRows().slice(0, 1); // one element (#roleslot case)
+  const entries = inventoryFromEvents(animEvents(['a', 'b', 'c', 'd', 'e'], [0, 3000, 6000, 9000, 12000]), rows);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].count, 5);
+  assert.ok(!entries[0].stagger, `no stagger, got ${JSON.stringify(entries[0].stagger)}`);
+  assert.deepEqual(entries[0].repeat, { count: 5, period: 3 });
+});
+
+test('F46: declared-delay stagger on distinct siblings is kept', () => {
+  const rows = animRows();
+  const evs = [0, 1, 2].flatMap((i) => [
+    { id: `k${i}`, ev: 'created', at: -5 },
+    {
+      id: `k${i}`, ev: 'started', at: i * 100,
+      anim: {
+        id: `k${i}`, type: 'CSSAnimation', name: 'pop',
+        source: { backendNodeId: 10 + i, duration: 500, delay: i * 100, iterations: 1, direction: 'normal', fill: 'none' },
+      },
+    },
+  ]);
+  const entries = inventoryFromEvents(evs, rows);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].stagger.each, 0.1);
+  assert.deepEqual(entries[0].stagger.steps, [0.1, 0.2]);
+  assert.ok(!entries[0].repeat, 'no repeat on a real stagger');
+});
+
+test('F46: distinct elements with wide spacing are not a stagger', () => {
+  const rows = animRows();
+  const entries = inventoryFromEvents(animEvents(['a', 'b', 'c'], [0, 13000, 26000], { bids: [10, 11, 12], delay: 0 }), rows);
+  assert.equal(entries.length, 1);
+  assert.ok(!entries[0].stagger, `wide gaps are separate firings, got ${JSON.stringify(entries[0].stagger)}`);
+  assert.ok(!entries[0].repeat, 'different elements are not a repeat either');
+});
+
+test('F46: baselineTrigger marks late starters unknown, keeps load and loop', () => {
+  const t0 = 1000000;
+  assert.deepEqual(
+    baselineTrigger({ firstStarted: t0 + 500, loadAt: t0, iterations: 1 }),
+    { type: 'load', at: 0.5 },
+  );
+  // button.candy at 35.5 s: no probe claimed it, so unknown — never load.
+  assert.deepEqual(
+    baselineTrigger({ firstStarted: t0 + 35500, loadAt: t0, iterations: 1 }),
+    { type: 'unknown', at: 35.5 },
+  );
+  assert.deepEqual(
+    baselineTrigger({ firstStarted: t0 + 60000, loadAt: t0, iterations: 'infinite' }),
+    { type: 'loop' },
+  );
+  assert.ok(LOAD_WINDOW_S <= 10, `window stays tight, got ${LOAD_WINDOW_S}`);
+});
 
 // ---- F33: mouse events use viewport coordinates, hit-tested ----
 

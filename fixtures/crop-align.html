@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>crop align fixture</title>
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  main { width: 1440px; }
+  .btn { display: block; width: 200px; height: 48px; line-height: 48px;
+    text-align: center; font-size: 16px; border: 0; margin: 0; }
+  #pair1a, #pair1b { background: #b4231d; color: #ffffff; }
+  #pair1a { margin: 100px 0 24px 300px; }
+  #pair1b { margin: 0 0 0 300px; }
+  img.hero { display: block; width: 1200px; height: 400px; margin: 600px 0 600px 120px; background: #eeeeee; }
+  #pair2a, #pair2b { background: #1a7a2e; color: #ffffff; }
+  #pair2a { margin: 0 0 24px 300px; }
+  #pair2b { margin: 0 0 0 300px; }
+  #pair3a, #pair3b { background: #1a3a7a; color: #ffffff; }
+  #pair3a { margin: 900px 0 24px 300px; }
+  #pair3b { margin: 0 0 200px 300px; }
+</style></head>
+<body>
+<main>
+  <span class="btn" id="pair1a">alpha one</span>
+  <span class="btn" id="pair1b">alpha two</span>
+  <!-- Explicit dimensions: the image must not shift layout mid-capture. -->
+  <img class="hero" id="hero" src="img-hero.png" width="1200" height="400" alt="">
+  <span class="btn" id="pair2a">beta one</span>
+  <span class="btn" id="pair2b">beta two</span>
+  <span class="btn" id="pair3a">gamma one</span>
+  <span class="btn" id="pair3b">gamma two</span>
+</main>
+</body></html>

@@ -2,6 +2,19 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 03:20 · phase 7 review · verdict: pass, with one "Done when" gap (F39)
+
+Verified: `npm test` 63/63 on my run, with no headless shell left over afterwards. F38 is fixed: treg's screenshot stage
+dropped from ~100 s to 15 s, and treg ran every stage green. Phase wall time was about 1 h.
+
+**F39 · medium · open · treg's canvases remove themselves under software GL**, so "treg's 4 canvases summarized with
+frame sheets" is only half met (the canvases are reported as removed contexts, which is honest). Their own script
+checks `failIfMajorPerformanceCaveat`. Spend 30 min or less trying a real GPU for the live browser
+(`--enable-gpu`, `--ignore-gpu-blocklist`, `--use-angle=` an available backend, or a headed or new-headless
+Chromium), only for the canvas pass. That isn't spoofing: we give the page a real GPU and don't fake the check. If no
+GPU path works on this machine, close F39 as a stated limit in report.md. Also hook `drawArrays`/`drawElements` counts
+for WebGL (omniroute drew nothing countable).
+
 ## 2026-11-20 · Phase 7 builder close-out (F38 fixed in this commit)
 
 **F38 · fixed.** Profiled on fixtures/tall.html (30k px) with a permanent

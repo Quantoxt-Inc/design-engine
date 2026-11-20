@@ -2,6 +2,21 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 05:40 · phase 9 review · verdict: pass on code, replay check incomplete (F55)
+
+Verified: bridge/motion-design/lib/web-motion.js is byte-identical to the branch copy. Bridge imports stay inside
+the project (./motion.js, ./web-motion.js). MOTION DESIGN's uncommitted edits are untouched, nothing is merged
+or pushed. `npm test` 85/85 per the builder; its 8 failures in MOTION DESIGN also fail on a clean HEAD (the builder
+verified this; I didn't re-run). My replay verdicts are in reviews.md.
+
+**F55 · medium · open · the replay check can't actually confirm motion yet.**
+- Animate the first captured frame crop (measured artwork) instead of a schematic shape, so the two rows are
+  directly comparable.
+- dusk frame 6 differs: captured upright, replay −16°. Check iteration-boundary sampling.
+- treg: gateway-flow's sheet shows no visible change. Pick an animation whose sheet visibly moves.
+- omniroute: no captured sheet. Use the new frames stage from the engine QA run.
+- Put the pages side by side at the same frame size, so the captions don't push the boxes apart (omniroute row 1).
+
 ## 2026-11-20 05:15 · overseer visual QA of the studio (owner delegated scoring + visual checks to me) · verdict: needs work
 
 Every view was checked for treg.to at 1440, plus home, dusk design/components and omniroute motion at 390. The

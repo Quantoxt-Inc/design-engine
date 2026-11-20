@@ -86,6 +86,22 @@ async function cmdDoctor() {
       console.log(`${kind}: ${v.raw} [${r.from}] ${r.path}${v.major && v.major < 120 ? ' (WARN: major < 120)' : ''}`);
     } catch (e) { console.log(`${kind}: ${e.message}`); }
   }
+  // F60b: the GPU path is the default for live captures. Probe once (the
+  // same probe openPage uses) and report the UNMASKED_RENDERER string plus
+  // which path a capture would take. DESIGN_ENGINE_GPU=0 forces off, =1
+  // forces on. A failed probe falls back to the software path silently.
+  try {
+    const { gpuMode, probeGpuRenderer } = await import('./lib/browser.mjs');
+    const m = gpuMode();
+    if (m.mode === 'off') {
+      console.log('gpu: forced off (DESIGN_ENGINE_GPU=0; renderer read at launch, see report.md)');
+    } else if (m.mode === 'on') {
+      console.log('gpu: forced on (DESIGN_ENGINE_GPU=1; renderer read at launch, see report.md)');
+    } else {
+      const probe = await probeGpuRenderer({ timeoutMs: 45000 });
+      console.log(`gpu: auto → ${probe.real ? 'on' : 'off'} (renderer: ${probe.renderer || 'unavailable'}) [probe]`);
+    }
+  } catch (e) { console.log(`gpu: probe failed (${e.message}); captures fall back to the software path`); }
   const hasFfmpeg = (() => {
     try { execSync('ffmpeg -version', { stdio: 'ignore' }); return true; }
     catch { return false; }

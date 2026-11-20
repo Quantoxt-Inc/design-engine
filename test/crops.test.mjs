@@ -385,6 +385,10 @@ test('F60: freezeAnimations pauses clocks, resumeAnimations restarts them (marqu
     await trackX();
     const fr = await freezeAnimations(handle.page);
     assert.ok(fr.waapi >= 1, `track WAAPI paused (${fr.waapi})`);
+    // The freeze contract (browser.mjs): after pausing, the compositor
+    // drains at most one in-flight frame (~17 ms of motion), so the caller
+    // must wait ~300 ms before measuring. Read x1 only after the drain.
+    await new Promise((r) => setTimeout(r, 300));
     const x1 = await trackX();
     await new Promise((r) => setTimeout(r, 400));
     const x2 = await trackX();

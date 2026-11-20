@@ -31,6 +31,17 @@ node cli.mjs doctor      # shows which browser it will use and what's missing
 Uses an existing compatible browser when there is one; set `DESIGN_ENGINE_BROWSER` to force a specific binary.
 `DESIGN_ENGINE_HEADLESS_SHELL` forces the deterministic-capture binary (phase 5).
 
+## GPU (F60b)
+
+The live capture uses the real GPU by default: at launch the engine probes
+once whether WebGL gets a real (non-SwiftShader) renderer through the pinned
+headless shell + ANGLE/Vulkan path, and uses it when it does — otherwise it
+silently falls back to the regular browser (CI has no GPU, and the full-chrome
+binary exposes no WebGL on some machines). Nothing is spoofed: pages run their
+own `failIfMajorPerformanceCaveat` checks. `DESIGN_ENGINE_GPU=0` forces the
+software path off, `=1` forces the GPU path on. `report.md` (`renderer:` line)
+and `node cli.mjs doctor` state which UNMASKED_RENDERER string was used.
+
 ## Use (phase 0)
 
 ```sh

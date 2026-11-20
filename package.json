@@ -9,7 +9,7 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/studio-canvas.test.mjs test/studio-design.test.mjs test/tokens.test.mjs test/type-rendered.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/assets-redirect.test.mjs test/canvas.test.mjs test/perf-budget.test.mjs test/motion.test.mjs test/motion-fit.test.mjs test/motion-js.test.mjs test/signal.test.mjs test/validate.test.mjs test/bridge.test.mjs test/skill.test.mjs",
+    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/studio-canvas.test.mjs test/studio-design.test.mjs test/tokens.test.mjs test/type-rendered.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/assets-redirect.test.mjs test/canvas.test.mjs test/perf-budget.test.mjs test/motion.test.mjs test/motion-fit.test.mjs test/motion-js.test.mjs test/signal.test.mjs test/validate.test.mjs test/bridge.test.mjs test/gpu.test.mjs test/skill.test.mjs",
     "doctor": "node cli.mjs doctor",
     "studio": "node studio.mjs"
   },

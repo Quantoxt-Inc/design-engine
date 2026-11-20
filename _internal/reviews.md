@@ -5,9 +5,9 @@ site in the studio design view.
 
 | site | DESIGN.md 1–10 | sample vs live 1–10 | notes |
 |---|---|---|---|
-| dusk.bot | | | |
-| treg.to | | | |
-| omniroute.online | | | |
+| dusk.bot | pending refresh (F44) | overseer 3 (2026-11-20 05:55, see qa-samples.md) | hero visual, subline and job list wrong |
+| treg.to | overseer 5: body sans face missing (F44), otherwise faithful | overseer 2 | invented hero wordmark, no 3-column hero, oversized sculpture |
+| omniroute.online | pending refresh (F44) | overseer 2 | invented hero/numbers; live structure absent |
 
 ## Replay check (phase 9, owner fills in the verdict)
 

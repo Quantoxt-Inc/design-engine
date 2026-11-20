@@ -2,6 +2,81 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 05:15 · overseer visual QA of the studio (owner delegated scoring + visual checks to me) · verdict: needs work
+
+Every view was checked for treg.to at 1440, plus home, dusk design/components and omniroute motion at 390. The
+screenshots are mine (headless, because the pane was hidden). Findings are ranked; fix them in this order.
+
+**F44 · high · engine · type groups record the declared family, not the face that renders.** treg declares
+`"Suisse Intl", Inter, …`. Suisse Intl is never loaded (no file, no FontFace), so the browser renders a fallback. The
+engine reports "Suisse Intl" everywhere: tokens.json, the type view ("set in the site's own faces" is false here), and
+the home fingerprint (it shows "Suisse Intl Ag" in the studio's monospace). The agent pass then left the sans body
+face out of treg's DESIGN.md entirely: the YAML has only Geist Pixel and DM Mono, while most of the page's text is the
+sans. Fix: for each type group, take the rendered face from `CSS.getPlatformFontsForNode` on a sample node. Store
+`declared` (the stack) and `rendered` (family + whether it's a web font or a local fallback). Studio shows "declared
+Suisse Intl → renders as X". The agent pass names the rendered face, and the validator accepts rendered families.
+Fixture: a stack whose first face doesn't exist.
+
+**F45 · high · canvas.** (a) The canvas view says "0 draw frames · no draws observed · static or undrawn" on all 5
+canvases, while the phase 8 GPU run reported 58k drawArrays + 67k drawElements, and k2's frame sheet visibly shows the
+sculpture drawing. The view or the summary reads the wrong (pre-GPU) data, or the counters don't land in graphics.json.
+(b) assets/shaders has 19 `.vert` and only 3 `.frag`: fragment shaders are lost (a name collision?). Every program
+needs both. (c) w5–w11 have identical uniform lists, likely duplicate programs. Dedupe by source hash and show a ×n
+count. (d) The canvas page logs 404s for missing sheet files. Don't request what doesn't exist.
+
+**F46 · high · motion classification.** "tr:width … #roleslot ×22 · stagger 52.437s" and "#rolewheel ×22 · stagger
+52.494s" are one element re-triggered 22 times (a ticking role wheel), not a stagger. "button.candy.sm … load @35.5s"
+is not a load animation. Fix: a stagger needs distinct elements and spacing ≤ ~1 s. The same element re-triggered is
+a repeat, with a measured period. Load means starting within the load window, with no input. Add fixture cases for both.
+
+**F47 · medium · motion view.**
+- Repeated selectors print in full ("span.ri.grad2" 34 times). Collapse them to `span.ri.grad2 ×34`.
+- raf entries with 0 recorder samples and "dur –s" fill the list. Fold them into one "n JS loops not sampled" line.
+- "stagger … from ?" leaks an unknown. Omit it.
+- CSS transitions are labelled "JS-sampled — see motion.json samples", which is wrong.
+- omniroute's motion page is 130,000 px tall at 390. Group by trigger, show the top ~10 per group with "show all",
+  and collapse the details.
+
+**F48 · medium · design view markdown.**
+- Soft-wrapped source lines render as separate list items or paragraphs, with rules in mid-sentence (treg: "— Hero:
+  pixel wordmark at 300px, a product line in {typography.display}," then a rule, then the rest of the sentence).
+- Tables render as raw `| Token | Size |` pipes.
+
+Use a real markdown parser (vendored, licence kept), or fix paragraph joining and add table support. Nice to have:
+render `{colors.x}` refs as a chip with its swatch.
+
+**F49 · medium · components.**
+- treg "nav cmp-50" is the dark CTA panel (Start free / GitHub), not a nav.
+- treg nav-item cmp-6's crop is an empty grey bar (248×18).
+- treg cmp-48's crop is a tall clipped slice (112×326) of the dark panel.
+- dusk "download" button (cmp-118): the crop is offset, with the text against the left edge and the border not
+  around it.
+
+Check crop alignment against the element boxes (scroll offset or DPR) with a fixture, and the nav classifier against
+CTA panels.
+
+**F50 · medium · graphics.**
+- The icon set is called "heroicons, score 0.9" from 1 matched icon (GitHub, which isn't a heroicons icon). Require
+  ≥ 3 matches before naming a set; otherwise say "not enough icons".
+- Tile s4 is blank (likely white on white). Show SVG tiles on a checker or both grounds.
+- s1 and s5 render as clipped black quarter shapes, which looks like a viewBox/size bug.
+
+**F51 · low · layout.** The spacing histogram's x-axis labels overlap at the right ("28351.0352 39756.75"). Label
+fewer ticks and drop overlapping labels.
+
+**F52 · low · type.** The scale ladder stops at 48. treg's display sizes (54.72, 46, 300 in Geist Pixel) are missing,
+and the ladder's "Ag" should use each step's face.
+
+**F53 · low · colour.**
+- ~35 rows of 0.4% rainbow clusters (2 nodes each) drown the list. Group tiny same-source hues into one
+  "spectrum (n)" row.
+- The usage bar's "accent" segment uses the studio's signal orange, which reads as a measured colour. Use neutral
+  greys for the usage legend.
+
+**F54 · low · 390 px.**
+- The header's "ground" toggle wraps onto its own line. Hide "SPECIMEN ROOM" under ~480 px to keep one row.
+- The tab strip is cut off at both ends with no scroll cue. Fade the edges and keep the active tab in view.
+
 ## 2026-11-20 · F40/F41 fixed (overseer pre-score, one commit)
 
 **F40 · fixed.** All 3 `out/<site>/DESIGN.md` typography blocks now write the

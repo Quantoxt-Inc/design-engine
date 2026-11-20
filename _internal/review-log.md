@@ -2,6 +2,16 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~12:20 · F60 review (c79a371) + overseer measurement · verdict: partial; root cause found
+
+c79a371 gave partial gains (motion with bulk hover 74→43 s on dusk, parallel rendered-face lookups, frame sheets
+capped at 12 by priority and disclosed, marquee crop fixed with a test), but no full omniroute run proved the target.
+Its claim was "episodic main-thread stalls". **Overseer finding:** those are software-rendered WebGL. The live
+Chromium GPU process sat at ~257% CPU drawing omniroute's WebGL hero on the CPU. I measured the same capture with
+DESIGN_ENGINE_GPU=1: **12.3 min** (was 17–24); viewports 117–169 s → 4.8 s, tokens 31–547 s → 15 s, graphics
+137–272 s → 44 s. Sent as F60b: GPU path on by default with a probe and fallback, then the remaining frames
+(245 s), components (135 s) and screenshot (100 s) stages.
+
 ## 2026-11-20 ~10:30 · F55/F63/nits review (69a3ded) · verdict: pass, with F66
 
 Replay check redone with measured artwork. My visual verdicts: dusk kf:ring matches all 6 frames; treg

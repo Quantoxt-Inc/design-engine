@@ -20,6 +20,19 @@ budget): 12/12 sheets, kf:viz-pulse#2 sheeted again, kf:viz-squeeze sheet
 pulse#2: same `#faf9f4` ground in all 6 cells). `npm test` 128/128 green.
 F68 (CI slowdown) untouched — needs a GPU-less-runner check, not this phase.
 
+## 2026-11-20 ~17:55 · F68 fixed (4e59acd, overseer) · CI 17.4 → 6.8 min; F69/F70 open
+
+F68: `node --test` runs each test file in its own process, so the per-process probe cache never hit across files,
+and each live-page test file launched a probe browser on the GPU-less runner. CI now sets DESIGN_ENGINE_GPU=0.
+`npm test` on CI: 408 s (was 1041 s). **F68 fixed.**
+**F69 · low · open (flaky test):** on 4e59acd the CI run failed once ("motion.html matches hand-written
+motion.expected.json": animations length 7 !== 8), then passed when the same commit was re-run. It passes locally.
+The test waits a fixed 2500 ms before reading the inventory. Replace the fixed wait with waiting until the expected
+animations are present (or stable), so a fast or slow runner can't drop one.
+**F70 · low · open (process leak):** readGpuRendererReal's 60 s timeout gate resolves null but never closes the
+browser it launched, so a hung probe browser outlives the capture. On timeout, close or kill that browser (by its
+own handle/PID).
+
 ## 2026-11-20 ~17:40 · F67 review (5430174) · verdict: pass; F66 confirmed
 
 Overseer opened the new sheets. kf:viz-squeeze shows the same orange block in all 7 cells, squeezing and returning

@@ -9,14 +9,25 @@
 // then `node cli.mjs validate` must be clean.)
 import fs from 'node:fs';
 import path from 'node:path';
-import { collectMeasured, normHex, normEase } from '../lib/validate.mjs';
+import { collectMeasured, normHex, normEase, validateSample } from '../lib/validate.mjs';
 
 const dir = process.argv[2];
-if (!dir) { console.error('usage: node scripts/agent-pass.mjs out/<site>'); process.exit(1); }
+if (!dir) { console.error('usage: node scripts/agent-pass.mjs out/<site> [--sample]'); process.exit(1); }
 const tokens = JSON.parse(fs.readFileSync(path.join(dir, 'tokens.json'), 'utf8'));
 const motion = JSON.parse(fs.readFileSync(path.join(dir, 'motion.json'), 'utf8'));
 const graphics = JSON.parse(fs.readFileSync(path.join(dir, 'graphics.json'), 'utf8'));
 const M = collectMeasured(tokens, motion, graphics);
+
+// Sample mode: assert every literal in out/<site>/sample.html is measured
+// (same sets as validate; layout glue exempt). The agent writes the sample
+// per skill/agent-pass.md §5, then runs this until clean.
+if (process.argv.includes('--sample')) {
+  const { ok, problems, missing } = validateSample(dir, M);
+  if (missing) { console.error(`no sample.html in ${dir} — write it per skill/agent-pass.md §5 first`); process.exit(1); }
+  for (const p of problems) console.log(`sample.html line ${p.line}: ${p.value} — ${p.reason}`);
+  console.log(ok ? 'sample: clean' : `sample: ${problems.length} problem(s)`);
+  process.exit(ok ? 0 : 1);
+}
 
 function needColor(hex) {
   const n = normHex(hex);

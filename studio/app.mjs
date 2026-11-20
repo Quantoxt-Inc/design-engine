@@ -618,9 +618,12 @@ async function viewDesign(site, nav) {
     <figure class="plate"><div class="plate-body">
       <h3 style="margin-top:0">Publish</h3>
       <p class="mono muted" style="font-size:11.5px">copies DESIGN.md to a directory (server default <code>$DESIGN_ENGINE_PUBLISH_DIR</code>). refuses unless validate passes; never overwrites without the force equivalent.</p>
-      <label class="mono" style="font-size:12px">to <input id="pubto" type="text" placeholder="server default" style="width:280px"></label>
-      <label class="mono" style="font-size:12px;margin-left:12px"><input id="pubforce" type="checkbox"> overwrite</label>
-      <button type="button" id="pubbtn" class="primary" style="margin-left:12px">Publish</button>
+      <div class="pubrow">
+        <label class="mono" for="pubto" style="font-size:12px">to</label>
+        <input id="pubto" type="text" placeholder="server default">
+        <label class="mono overw" style="font-size:12px"><input id="pubforce" type="checkbox"> overwrite</label>
+        <button type="button" id="pubbtn" class="primary">Publish</button>
+      </div>
       <p class="mono" id="pubmsg" style="font-size:12px"></p>
     </div>${fig(`${site} · publish`, 'confirm + force equivalent')}</figure>`;
   document.getElementById('revalidate').addEventListener('click', () => viewDesign(site, nav));

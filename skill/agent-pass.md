@@ -79,3 +79,42 @@ If the capture says so, say so in Known Gaps: removed canvas contexts under
 software GL, unembedded body faces, unconfirmed scroll-enter candidates,
 hover probed on a subset. The report's limits section is the source; prose
 repeats it, never softens it.
+
+## 5. Rebuild the sample (the look, not a token showcase)
+
+`out/<site>/sample.html` is a reduced but faithful rebuild of the live page:
+the hero plus 4–6 representative sections, enough to judge the look. It is
+not a swatch strip and it never invents values.
+
+- **Structure:** follow the live page's real section order and structure,
+  taken from the evidence (`evidence/page-1440.png`, `evidence/components/`,
+  `evidence/gradients/` crops). Reduced length, same sequence: hero first,
+  footer last.
+- **Material:** the site's own measured material only — saved SVGs and icons
+  (`assets/svg/`, `<img>`, never inlined), images and logos
+  (`assets/images/`), and the real text from the snapshot (fluid fits,
+  graphics alt texts, DESIGN.md prose — never paraphrased marketing copy).
+- **Motion:** the measured keyframes from `motion.json` (key names, keyed
+  values, fitted easings, durations/periods), applied to the elements they
+  belong to: e.g. treg's `gateway-flow` (`stroke-dashoffset` 100→0, `3.5s`
+  `linear` infinite) on the route pulses, the catalogue `kwslide`
+  (`translateX` −50%, `36s` `linear`) on the keyword band, entrances on
+  `cubic-bezier(0.22, 1, 0.36, 1)` over `200ms` with measured stagger delays.
+- **Canvas:** where the site runs a WebGL canvas with captured shaders
+  (treg), run the captured vertex/fragment shaders in a `<canvas>` with the
+  measured uniforms (`uTime` driven by time). A captured shader that cannot
+  run standalone (custom point attributes, uniform arrays) instead plays its
+  region frame sheet as a stepped sprite animation (`refs/*.frames.png`,
+  frame count and spacing from `refs.md`), with a one-line caption saying
+  which capture it is. Sites with no drawn canvas (dusk) ship no canvas.
+- **Literal discipline:** every colour, px, em, ms, easing, font and
+  line-height ratio in `sample.html` comes from `DESIGN.md` or the measured
+  JSON. Pure layout glue is exempt: `display`, `flex*`, `grid-template*`
+  declarations, `%` values, `auto`, and `0`. Bare numbers (frame counts,
+  opacities, SVG geometry) are not literals and are unchecked — keep all
+  real values in CSS so the check sees them.
+- **Check:** `node scripts/agent-pass.mjs out/<site> --sample`, then
+  `node cli.mjs validate out/<site>` (the sample is validated automatically
+  with the same rules). Fix each flagged line with a measured value or a
+  ref. Render `sample.html` in the browser at 1440 next to
+  `evidence/page-1440.png` and compare before calling it done.

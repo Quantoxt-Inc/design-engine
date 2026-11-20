@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>omniroute.online — sample rebuilt from DESIGN.md</title>
+<style>
+  /* Switzer ships without an embedded file in this capture, so the sample
+     sets the stack and lets the local face stand in (reference only). */
+  :root{
+    --canvas:#f3f1e9; --neutral:#eae8df; --cloud:#e3e1d7; --cream:#faf9f4;
+    --ink:#20211c; --muted:#626459; --accent:#e5ac82; --deep:#201a14;
+    --dark:#11120f; --ember:#ff4500; --on-dark:#f2f0e8; --paper:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--canvas);color:var(--ink);
+    font-family:"Switzer",sans-serif;font-size:14.4px;font-weight:400;line-height:1.5}
+  .progress{height:4px;background:var(--cloud)}
+  .progress i{display:block;width:35%;height:100%;background:var(--accent)}
+  .nav{background:var(--canvas);color:var(--ink);padding:8px 16px;
+    display:flex;gap:16px;align-items:center}
+  .stat{padding:64px;text-align:center;
+    animation:hero-line-in 0.88s cubic-bezier(0.16, 1, 0.3, 1) both}
+  @keyframes hero-line-in{from{opacity:0;transform:translate(0 18px)}
+    to{opacity:1;transform:translate(0 0)}}
+  .stat .n{font-size:136px;font-weight:500;line-height:1.18;letter-spacing:-2.72px}
+  .stat .l{color:var(--muted);font-size:12.16px;line-height:1.5}
+  .eyebrow{color:var(--muted);font-size:12.16px;line-height:1.5}
+  .logos{display:flex;gap:8px;justify-content:center;margin-top:24px;flex-wrap:wrap}
+  .logos img{width:4%;height:auto}
+  .sec{padding:64px 24px;max-width:100%}
+  .sec h2{font-size:96px;font-weight:500;line-height:0.9;letter-spacing:-4.8px;
+    text-align:center;animation:hero-line-in 0.88s cubic-bezier(0.16, 1, 0.3, 1) both}
+  .cards{display:flex;gap:16px;justify-content:center;padding:24px 64px 64px;
+    flex-wrap:wrap}
+  .card{background:var(--cream);color:var(--ink);border-radius:8px;
+    padding:16px 24px;flex:1 1 200px;
+    animation:pathway-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) both}
+  .card:nth-child(2){animation-delay:160ms}
+  .card:nth-child(3){animation-delay:240ms}
+  @keyframes pathway-enter{from{opacity:0.3;transform:translate(0 18px)}
+    to{opacity:1;transform:translate(0 0)}}
+  .card h3{font-size:16px;font-weight:400;line-height:1.5}
+  .row{display:flex;gap:8px;justify-content:center;padding:0 64px 64px;flex-wrap:wrap}
+  .btn{background:var(--accent);color:var(--ink);border-radius:4px;
+    padding:8px 16px;border:0;font-size:14.4px;
+    transition:background-color 160ms ease}
+  .btn:hover{background:var(--cloud)}
+  .chip{background:var(--cloud);color:var(--ink);border-radius:9999px;
+    padding:4px 8px;font-size:12.16px;line-height:1.5}
+  .chip.hot{background:var(--ember);color:var(--paper)}
+  .dark{background:var(--dark);color:var(--on-dark);border-radius:8px;
+    padding:16px 24px;margin:0 64px 64px;text-align:center;
+    animation:pathway-enter 0.8s cubic-bezier(0.16, 1, 0.3, 1) both}
+  .dark .mono{font-family:monospace,monospace;font-size:9px;line-height:1.2;
+    letter-spacing:0.72px}
+  .dark .big{font-size:96px;font-weight:500;line-height:0.9;letter-spacing:-4.8px}
+  .pen{display:flex;gap:24px;justify-content:center;padding:0 0 64px}
+  .pen img{height:64px;width:64px}
+  .pen .loop{animation:penguin-loop 1.8s linear infinite}
+  @keyframes penguin-loop{0%{opacity:0}6%{opacity:1}86%{opacity:1}100%{opacity:0}}
+  .pen .wink{animation:penguin-wink 1.8s linear infinite}
+  @keyframes penguin-wink{0%{transform:scaleY(0)}52%{transform:scaleY(0)}
+    58%{transform:scaleY(1)}64%{transform:scaleY(1)}71%{transform:scaleY(0)}
+    100%{transform:scaleY(0)}}
+  .pen-cap{text-align:center;color:var(--muted);font-size:12.16px;line-height:1.5;
+    padding:0 24px 24px}
+  .foot{background:var(--canvas);color:var(--muted);padding:64px;text-align:center;
+    font-size:14.4px}
+  .foot h2{color:var(--ink);font-size:16px;font-weight:400;line-height:1.5}
+  @media (max-width:640px){
+    .stat{padding:64px 24px}
+    .stat .n{font-size:68px}
+    .sec h2{font-size:67.5px}
+    .cards{padding:24px}
+    .dark{margin:0 24px 64px}
+    .dark .big{font-size:67.5px}
+  }
+</style>
+</head>
+<body>
+  <div class="progress"><i></i></div>
+  <nav class="nav"><b>OmniRoute</b><span style="flex:1"></span><span>docs</span></nav>
+  <header class="stat">
+    <div class="eyebrow">#1 Open Source AI Router</div>
+    <div class="n">352</div>
+    <div class="l">providers</div>
+    <div class="logos">
+      <img src="assets/images/i1.svg" alt="provider logo">
+      <img src="assets/images/i2.svg" alt="provider logo">
+      <img src="assets/images/i3.svg" alt="provider logo">
+      <img src="assets/images/i4.svg" alt="provider logo">
+      <img src="assets/images/i5.svg" alt="provider logo">
+      <img src="assets/images/i6.svg" alt="provider logo">
+    </div>
+  </header>
+  <section class="sec"><h2>All models in one endpoint.</h2></section>
+  <section class="cards">
+    <div class="card"><h3>Run it yourself.</h3></div>
+    <div class="card"><h3>One endpoint for every major provider.</h3></div>
+    <div class="card"><h3>Configure once, run without limits.</h3></div>
+    <div class="card"><h3>Extend the gateway.</h3></div>
+  </section>
+  <div class="row">
+    <button class="btn">docs</button>
+    <span class="chip">cloud</span>
+    <span class="chip hot">live</span>
+  </div>
+  <section class="stat">
+    <div class="n">1.51B</div>
+  </section>
+  <div class="dark">
+    <div class="mono">Repository activity</div>
+    <div class="big">88,849</div>
+  </div>
+  <div class="pen">
+    <img class="loop" src="assets/svg/illustration/s26.svg" alt="penguin illustration">
+    <img class="wink" src="assets/svg/illustration/s27.svg" alt="penguin illustration">
+  </div>
+  <p class="pen-cap">penguin loops: penguin-loop and penguin-wink, 1.8s linear each.</p>
+  <footer class="foot"><h2>Choose how you run OmniRoute.</h2></footer>
+</body>
+</html>

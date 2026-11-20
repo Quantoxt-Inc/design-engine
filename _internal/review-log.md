@@ -2,6 +2,22 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~07:40 · phase 10 review · verdict: pass; pushed (owner OK'd pushing)
+
+Verified: SKILL.md flow and triggers match 05; ensure-engine.sh has no sudo, no pipe-to-shell, and no secrets; the
+Builder ran the end-to-end from the local tag into /tmp (only /tmp/de10/{home,project,published} changed). Pushed
+main and tag v0.10.0.
+
+Fixed by me:
+- The Builder amended its phase 10 commit after I had pushed it (diverged 1/1). I didn't force-push: I re-applied
+  the amendment as a4989f4 and moved the tag.
+- **CI was red since phase 4 and nobody noticed:** the runner has no ffmpeg, which breaks frame sheets, the motion
+  fits and the ensure-engine doctor. 11708a5 installs ffmpeg and runs the out/ guard before the tests (it used to
+  be skipped whenever a test failed).
+
+**F63 · low · open.** With DESIGN_ENGINE_SKIP_INSTALL=1 the script still writes `.ready`, so a later real run would
+skip `npm ci`. Write the stamp only after a full install. The test hook uses a separate stamp.
+
 ## 2026-11-20 ~07:20 · QA round 2 fixes (414027a) · verdict: pass on fixtures, live confirmation pending re-capture
 
 F56–F59 landed with tests (103/103). Not confirmed live yet: gateway-flow is still "unclassified" in the saved

@@ -37,8 +37,13 @@ if [ ! -f "$DEST/.ready" ]; then
   if [ -z "${DESIGN_ENGINE_SKIP_INSTALL:-}" ]; then
     (cd "$DEST" && npm ci) || fail "npm ci failed in $DEST."
     (cd "$DEST" && npm run setup) || fail "npm run setup failed in $DEST (browser install)."
+    touch "$DEST/.ready"
+  else
+    # Fast-test hook only: the checkout is usable as source, but nothing is
+    # installed, so a later real run must still install. Mark the clone with
+    # a separate stamp and never write .ready here (F63).
+    touch "$DEST/.cloned"
   fi
-  touch "$DEST/.ready"
 fi
 
 echo "DESIGN_ENGINE=$DEST"

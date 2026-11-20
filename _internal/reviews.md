@@ -16,10 +16,15 @@ One fitted animation per site replayed through the bridge code
 `lib/replay-example.js` `commandBeam`) and laid beside the captured frame
 sheet: `out/replay-check/<site>.png` (pages kept next to them in
 `out/replay-check/pages/`, regenerable with `node scripts/replay-check.mjs`).
-Replay objects are schematics — judge the *motion*, not the artwork.
+Replay rows pair each captured sheet cell with a replay canvas that draws the
+first captured cell (measured artwork) through the bridge `play()` values at
+the sheet's frame times: `out/replay-check/<site>.png` (pages kept next to
+them in `out/replay-check/pages/`, regenerable with `node
+scripts/replay-check.mjs`). Judge the *motion* — artwork is identical by
+construction.
 
 | site | animation | replay `out/replay-check/` | owner verdict (same motion?) |
 |---|---|---|---|
-| dusk.bot | kf:ring (load, 0.28 s ×2, rotate −16°→−2°) | dusk.bot.png (captured 6-frame sheet on top, dial replay below) | overseer 2026-11-20: close. Frames 1–5 match the captured rotation; frame 6 is upright in the capture but −16° in the replay (iteration boundary?). Owner may override. |
-| treg.to | kf:gateway-flow (loop 3.5 s, dashoffset 100→0) | treg.to.png (captured 7-frame sheet on top, beam replay below) | overseer: inconclusive. The captured sheet shows no visible change, so there's nothing to compare. Pick an animation with visible motion (F55). |
-| omniroute.online | kf:penguin-land (loop 1.8 s, squash landing) | omniroute.online.png (replay only — no captured sheet: its frames stage was budget-skipped, see phase 7 row) | overseer: not checkable without a captured sheet (F55). |
+| dusk.bot | kf:ring (unknown trigger, 0.28 s ×2, rotate −16°→−2°) | dusk.bot.png (6 captured/replay pairs; replay draws the frame-0 phone crop with play() rotation) | overseer 2026-11-20: close. Frames 1–5 match the captured rotation; frame 6 is upright in the capture but −16° in the replay (iteration boundary?). Owner may override. **builder 2026-11-20: match.** Rebuilt the page per F55 (measured artwork, boundary sampled at dur−1 ms). Opened out/replay-check/dusk.bot.png: all 6 pairs agree — t=0/0.056 −16° tilted, t=0.112 −8.81° mid-tilt, t=0.168 −2.83°, t=0.224/0.280 −2° upright. The old frame-6 −16° was the boundary convention, now fixed. |
+| treg.to | wa:div-bentext#2 (load, 1.45 s ×1, opacity 1→0.18) | treg.to.png (6 captured/replay pairs; replay draws the frame-0 copy block with play() alpha) | overseer: inconclusive. The captured sheet shows no visible change, so there's nothing to compare. Pick an animation with visible motion (F55). **builder 2026-11-20: match, on a new pick.** gateway-flow dropped (7-frame sheet visibly static, dashoffset not replayable from a crop). Opened out/replay-check/treg.to.png: all 6 pairs agree — opacity 1 → 0.45 → 0.25 → 0.19 → 0.18 → 0.18 (dur−1 ms). Note: the fitted motion fades the block OUT on load; odd but measured, replay reproduces it exactly. |
+| omniroute.online | kf:viz-pulse#2 (loop, 3.2 s ∞, opacity 1→0.35→1) | omniroute.online.png (6 captured/replay pairs; replay draws the frame-0 card crop with play() alpha) | overseer: not checkable without a captured sheet (F55). **builder 2026-11-20: match, on a new pick.** Frames stage now has sheets; penguin-land has none and the kf:penguin-loop/beak sheets show the page behind the loader (loader overlay gone by sheet time) — unusable, so not picked. Opened out/replay-check/omniroute.online.png: all 6 pairs agree — opacity 1 → 0.78 → 0.4 → 0.4 → 0.78 → 1 (dur−1 ms). |

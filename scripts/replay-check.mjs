@@ -1,18 +1,29 @@
-// Replay check (phase 9): render one fitted animation per site through the
-// bridge replayer and lay it next to the captured frame sheet, for the owner
-// to judge "same motion?". Output (untracked): out/replay-check/<site>.png
-// plus rows in _internal/reviews.md (verdict left empty for the owner).
+// Replay check (phase 9, F55): render one fitted animation per site through
+// the bridge replayer and lay it next to the captured frame sheet, for the
+// owner to judge "same motion?". Output (untracked): out/replay-check/<site>.png
+// plus rows in _internal/reviews.md.
 //
-// What it is: a page per site showing the captured sheet (posed from fitted
-// tracks by lib/motion/frames-sheets.mjs) above replay frames drawn in a real
-// browser with the actual bridge code (bridge/motion-design/lib/web-motion.js
-// play(), lib/replay-example.js commandBeam for treg). The replay objects are
-// schematics (a ring dial, a straight beam, a penguin blob) — the motion
-// (timing, easing, values) is the measured data; the artwork is not. The
-// studio's film renderer paints brand films, not DOM replays, so this page is
-// the honest replay surface. omniroute has no captured sheets (its frames
-// stage was budget-skipped), so its page is replay-only.
+// What it is: a page per site pairing each captured sheet cell (posed from
+// fitted tracks by lib/motion/frames-sheets.mjs) with a replay canvas drawn
+// in a real browser with the actual bridge code
+// (bridge/motion-design/lib/web-motion.js play()). The replay canvas draws
+// the FIRST captured cell (measured artwork) with the replayed
+// transform/opacity values applied, so the two rows are directly comparable.
 // Foreground only; run: node scripts/replay-check.mjs
+//
+// Animation picks (each has a real sheet whose frames visibly change):
+// - dusk kf:ring: rotate -16°→-2° over 0.28 s ×2. Last sheet frame sits
+//   exactly on the iteration boundary (t = dur); the sheet poses it clamped
+//   to end-of-iteration (u=1) while play() at that instant starts the next
+//   iteration (u=0), so the replay samples it at dur-1ms. See F55 (b).
+// - treg wa:div-bentext#2: opacity 1→0.18 over 1.45 s (6 frames, clean fade).
+//   kf:gateway-flow was dropped: its sheet shows no visible change
+//   (dashoffset pulse on an SVG path), and dashoffset can't be replayed by
+//   transforming a static crop.
+// - omniroute kf:viz-pulse#2: opacity 1→0.35→1 loop over 3.2 s (6 frames).
+//   The kf:penguin-* sheets capture the page behind the loader (the loader
+//   overlay is gone by sheet time), so they are not usable; penguin-land has
+//   no sheet at all.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,18 +35,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out', 'replay-check');
 
 const SITES = {
-  'dusk.bot': {
-    animId: 'kf:ring',
-    frames: (a) => ringFrames(a),
-  },
-  'treg.to': {
-    animId: 'kf:gateway-flow',
-    frames: (a) => beamFrames(a),
-  },
-  'omniroute.online': {
-    animId: 'kf:penguin-land',
-    frames: (a) => penguinFrames(a),
-  },
+  'dusk.bot': { animId: 'kf:ring' },
+  'treg.to': { animId: 'wa:div-bentext#2' },
+  'omniroute.online': { animId: 'kf:viz-pulse#2' },
 };
 
 function motionAnim(site, id) {
@@ -57,75 +59,77 @@ function sheetLine(site, id) {
   return null;
 }
 
-const RING_DRAW = `
-  const v = play(anim, start + t).rotate;
-  g.save(); g.clearRect(0, 0, W, H);
-  g.translate(W/2, H/2); g.rotate(v * Math.PI / 180);
-  g.strokeStyle = '#222'; g.lineWidth = 12;
-  g.beginPath(); g.arc(0, 0, 90, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = '#C8502B';
-  g.beginPath(); g.arc(0, -90, 16, 0, Math.PI * 2); g.fill();
-  g.restore();`;
-const BEAM_DRAW = `
-  commandBeam(g, t, { x0: 14, y0: H/2, x1: W-14, y1: H/2, width: 10, color: '#1c5cff' });`;
-const PENGUIN_DRAW = `
-  const p = play(anim, start + t);
-  g.save(); g.clearRect(0, 0, W, H);
-  g.translate(W/2, H/2 + p.translateY * 1.5); g.scale(p.scaleX, p.scaleY);
-  g.fillStyle = '#1a1a1a';
-  g.beginPath(); g.roundRect(-60, -70, 120, 140, 60); g.fill();
-  g.fillStyle = '#fff';
-  g.beginPath(); g.arc(-22, -18, 12, 0, Math.PI * 2); g.arc(22, -18, 12, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#1a1a1a';
-  g.beginPath(); g.arc(-22, -18, 5, 0, Math.PI * 2); g.arc(22, -18, 5, 0, Math.PI * 2); g.fill();
-  g.restore();`;
-
-function ringFrames(a) {
-  const sheet = sheetLine('dusk.bot', a.id) ?? { file: a.frames, count: 6, every: 0.056 };
-  return { sheet, count: sheet.count, every: sheet.every, W: 268, H: 286, draw: RING_DRAW };
-}
-function beamFrames(a) {
-  const sheet = sheetLine('treg.to', a.id) ?? { file: a.frames, count: 7, every: 0.583 };
-  return { sheet, count: sheet.count, every: sheet.every, W: 268, H: 120, draw: BEAM_DRAW };
-}
-function penguinFrames(a) {
-  return { sheet: null, count: 6, every: 0.3, W: 268, H: 268, draw: PENGUIN_DRAW };
-}
-
-function page(site, a, spec) {
+function page(site, a, sheet) {
   const animJson = JSON.stringify(a);
   const start = (a.trigger?.at ?? 0) + (a.delay ?? 0);
-  const times = Array.from({ length: spec.count }, (_, i) => +(i * spec.every).toFixed(4));
-  const cells = times.map((t) => `<div class="cell"><canvas width="${spec.W}" height="${spec.H}" data-t="${t}"></canvas><div class="cap" data-capt="${t}"></div></div>`).join('\n');
-  const captured = spec.sheet
-    ? `<h2>captured — ${spec.sheet.file} (${spec.sheet.count} frames, every ${spec.sheet.every} s)</h2><img class="sheet" src="/out/${site}/${spec.sheet.file}">`
-    : `<h2>captured — none (frames stage budget-skipped on ${site}; replay only)</h2>`;
+  // Sheet frame times, measured from animation start. Sheets pose t=dur
+  // clamped to end-of-iteration (u=1); play() at that instant starts the
+  // next iteration (u=0, or {} past a single run), so sample the replay
+  // 1 ms before the boundary to compare like with like. F55 (b).
+  const times = Array.from({ length: sheet.count }, (_, i) => {
+    const t = +(i * sheet.every).toFixed(4);
+    return { sheet: t, replay: t >= a.duration ? +(a.duration - 0.001).toFixed(4) : t };
+  });
+  const cells = times.map(({ sheet: t }) =>
+    `<div class="pair"><canvas class="cap" data-t="${t}" width="360" height="H"></canvas>` +
+    `<canvas class="rep" data-t="${t}" width="360" height="H"></canvas>` +
+    `<div class="legend">t=${t.toFixed(3)}s <span data-v="${t}"></span></div></div>`).join('\n');
   return `<!doctype html><meta charset="utf-8"><title>replay check ${site} ${a.id}</title>
-<style>body{font:14px/1.5 system-ui,sans-serif;max-width:1200px;margin:24px;background:#fff;color:#111}
-.sheet{max-width:1092px;display:block;border:1px solid #ddd}.row{display:flex;flex-wrap:wrap;gap:8px}
-.cell canvas{border:1px solid #ddd;display:block}.cap{font:12px monospace;color:#555;height:1.4em}
-h1{font-size:20px}p{max-width:80ch}.verdict{font-weight:bold;margin-top:16px}</style>
+<style>body{font:14px/1.5 system-ui,sans-serif;max-width:1240px;margin:24px;background:#fff;color:#111}
+.row{display:flex;flex-wrap:wrap;gap:12px}.pair{border:1px solid #ddd;padding:4px}
+.pair canvas{width:360px;display:block;background:#fff}.rep{margin-top:4px}
+.legend{font:12px monospace;color:#555;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{font-size:20px}p{max-width:90ch}.key{font-weight:bold}
+.tag{display:inline-block;font:11px monospace;background:#eee;padding:1px 6px;border-radius:8px;margin-right:4px}</style>
 <h1>replay check · ${site} · ${a.id}</h1>
-<p>trigger ${a.trigger?.type}, duration ${a.duration} s, iterations ${a.iterations}, direction ${a.direction ?? 'normal'}, delay ${a.delay ?? 0} s.
-Replay frames drawn with the bridge code (<code>play()</code> from <code>lib/web-motion.js</code>${site === 'treg.to' ? ' + <code>commandBeam</code> from <code>lib/replay-example.js</code>' : ''}),
-sampled at the captured sheet's times from animation start (wall-clock trigger offset ignored on both sides).
-Schematic objects — the <em>motion</em> is measured, the artwork is not.</p>
-${captured}
-<h2>replay — ${spec.count} frames, every ${spec.every} s</h2>
+<p><span class="tag">top: captured</span><span class="tag">bottom: replay</span>
+trigger ${a.trigger?.type}, duration ${a.duration} s, iterations ${a.iterations}, direction ${a.direction ?? 'normal'}, delay ${a.delay ?? 0} s.</p>
+<p>Replay frames draw the <span class="key">first captured cell (measured artwork)</span> with the bridge
+<code>play()</code> values (rotate/scale/translate about the cell centre, opacity as alpha) applied at the
+captured sheet's frame times. Last frame sampled at dur−1&nbsp;ms: the sheet clamps t=dur to end-of-iteration
+while <code>play()</code> there starts the next iteration (or, past a single run, yields {}).</p>
+<p>captured sheet: <code>out/${site}/${sheet.file}</code> (${sheet.count} frames, every ${sheet.every} s)</p>
 <div class="row">${cells}</div>
-<p class="verdict">owner verdict (same motion?): ________________</p>
+<p class="key">owner verdict (same motion?): ________________</p>
 <script type="module">
 import { play } from '/bridge/motion-design/lib/web-motion.js';
-import { commandBeam } from '/bridge/motion-design/lib/replay-example.js';
 const anim = ${animJson};
 const start = ${start};
-for (const c of document.querySelectorAll('canvas[data-t]')) {
-  const t = Number(c.dataset.t), g = c.getContext('2d');
-  const W = c.width, H = c.height;
-  { ${spec.draw} }
-  document.querySelector('.cap[data-capt="' + c.dataset.t + '"]').textContent =
-    't=' + t.toFixed(3) + 's ' + Object.entries(play(anim, start + t)).map(([k, v]) => k + '=' + (typeof v === 'number' ? +v.toFixed(1) : v)).join(' ');
+const sheetUrl = '/out/${site}/' + '${sheet.file}'.split('/').map(encodeURIComponent).join('/');
+const img = new Image();
+await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = sheetUrl; });
+const K = ${sheet.count};
+const cols = Math.ceil(Math.sqrt(K)), rows = Math.ceil(K / cols);
+const pitchY = img.naturalHeight / rows, H = Math.round(pitchY - 4);
+if (img.naturalWidth !== cols * 364 - 4) document.body.insertAdjacentHTML('beforeend', '<p>SHEET GEOMETRY MISMATCH</p>');
+for (const c of document.querySelectorAll('canvas')) {
+  c.height = H; c.style.height = H + 'px';
 }
+function drawCell(g, k) {
+  g.save(); g.clearRect(0, 0, 360, H);
+  g.drawImage(img, (k % cols) * 364, Math.floor(k / cols) * pitchY, 360, H, 0, 0, 360, H);
+  g.restore();
+}
+document.querySelectorAll('canvas.cap').forEach((c, k) => drawCell(c.getContext('2d'), k));
+const vals = [];
+document.querySelectorAll('canvas.rep').forEach((c, k) => {
+  const tSheet = Number(c.dataset.t);
+  const tRep = tSheet >= anim.duration ? anim.duration - 0.001 : tSheet;
+  const v = play(anim, start + tRep, 0);
+  vals.push([tSheet, v]);
+  const g = c.getContext('2d');
+  g.save(); g.clearRect(0, 0, 360, H);
+  if (v.opacity !== undefined) g.globalAlpha = Math.max(0, Math.min(1, v.opacity));
+  g.translate(360 / 2, H / 2);
+  const px = (x, unit, base) => unit === '%' ? (x / 100) * base : x;
+  g.translate(px(v.translateX ?? 0, undefined, 0), px(v.translateY ?? 0, undefined, 0));
+  g.rotate(((v.rotate ?? 0) * Math.PI) / 180);
+  g.scale(v.scaleX ?? 1, v.scaleY ?? 1);
+  g.drawImage(img, (k % cols) * 364, Math.floor(k / cols) * pitchY, 360, H, -360 / 2, -H / 2, 360, H);
+  g.restore();
+  const label = Object.entries(v).map(([kk, vv]) => kk + '=' + (typeof vv === 'number' ? +vv.toFixed(2) : vv)).join(' ') || 'no values {}';
+  document.querySelector('span[data-v="' + c.dataset.t + '"]').textContent = label + (tRep !== tSheet ? ' (sampled dur-1ms)' : '');
+});
 </script>`;
 }
 
@@ -146,13 +150,14 @@ async function main() {
   try {
     for (const [site, s] of Object.entries(SITES)) {
       const a = motionAnim(site, s.animId);
-      const spec = s.frames(a);
-      writeFileSync(join(OUT, 'pages', `${site}.html`), page(site, a, spec));
+      const sheet = sheetLine(site, s.animId);
+      if (!sheet) throw new Error(`${site}: no sheet for ${s.animId}`);
+      writeFileSync(join(OUT, 'pages', `${site}.html`), page(site, a, sheet));
       const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       const errs = [];
       p.on('pageerror', (e) => errs.push(String(e)));
       await p.goto(`${base}/out/replay-check/pages/${site}.html`);
-      await p.waitForFunction(() => document.querySelectorAll('.cap').length > 0 && [...document.querySelectorAll('.cap')].every((c) => c.textContent.length > 0));
+      await p.waitForFunction(() => [...document.querySelectorAll('span[data-v]')].length > 0 && [...document.querySelectorAll('span[data-v]')].every((c) => c.textContent.length > 0));
       if (errs.length) throw new Error(`${site} page errors: ${errs.join('; ')}`);
       await p.screenshot({ path: join(OUT, `${site}.png`), fullPage: true });
       await p.close();

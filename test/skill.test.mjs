@@ -59,7 +59,10 @@ test('ensure-engine installs from a file:// repo and is idempotent', () => {
   const dest = m[1].trim();
   assert.ok(dest.startsWith(env.DESIGN_ENGINE_HOME), `installs under DESIGN_ENGINE_HOME: ${dest}`);
   assert.ok(fs.existsSync(path.join(dest, 'cli.mjs')), 'engine checkout contains cli.mjs');
-  assert.ok(fs.existsSync(path.join(dest, '.ready')), '.ready stamp written');
+  // F63: the skip-install hook must NOT write .ready (a later real run must
+  // still install). It leaves a separate .cloned marker instead.
+  assert.ok(fs.existsSync(path.join(dest, '.cloned')), '.cloned marker written');
+  assert.ok(!fs.existsSync(path.join(dest, '.ready')), '.ready must be absent after a skipped install');
   const second = run(env);
   assert.equal(second.status, 0, `second run must succeed: ${second.stderr}`);
   assert.ok(second.stdout.includes(`DESIGN_ENGINE=${dest}`), 'second run prints the same path');

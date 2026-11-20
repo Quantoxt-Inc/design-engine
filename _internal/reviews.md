@@ -8,3 +8,18 @@ site in the studio design view.
 | dusk.bot | | | |
 | treg.to | | | |
 | omniroute.online | | | |
+
+## Replay check (phase 9, owner fills in the verdict)
+
+One fitted animation per site replayed through the bridge code
+(`bridge/motion-design/lib/web-motion.js` `play()`; treg also
+`lib/replay-example.js` `commandBeam`) and laid beside the captured frame
+sheet: `out/replay-check/<site>.png` (pages kept next to them in
+`out/replay-check/pages/`, regenerable with `node scripts/replay-check.mjs`).
+Replay objects are schematics — judge the *motion*, not the artwork.
+
+| site | animation | replay `out/replay-check/` | owner verdict (same motion?) |
+|---|---|---|---|
+| dusk.bot | kf:ring (load, 0.28 s ×2, rotate −16°→−2°) | dusk.bot.png (captured 6-frame sheet on top, dial replay below) | |
+| treg.to | kf:gateway-flow (loop 3.5 s, dashoffset 100→0) | treg.to.png (captured 7-frame sheet on top, beam replay below) | |
+| omniroute.online | kf:penguin-land (loop 1.8 s, squash landing) | omniroute.online.png (replay only — no captured sheet: its frames stage was budget-skipped, see phase 7 row) | |

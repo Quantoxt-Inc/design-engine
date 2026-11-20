@@ -54,18 +54,27 @@ function needEase(s) {
   throw new Error(`easing not measured: ${s}`);
 }
 
-// Exact type group by (first family, 1440 size, weight); max chars wins.
-// lineHeight is the getdesign unitless ratio: measured lh px / measured
-// 1440 font-size px, rounded to 2 decimals.
+// Exact type group by (declared first family, 1440 size, weight); max chars
+// wins. lineHeight is the getdesign unitless ratio: measured line-height px
+// / measured 1440 font-size px, rounded to 2 decimals.
+// F44: the group also records the RENDERED face
+// (CSS.getPlatformFontsForNode). The YAML names the rendered face when it is
+// a webfont (declared "Suisse Intl" renders "Inter", declared
+// "General Sans" renders "General Sans Variable"); fallback glyph coverage
+// (DejaVu Sans, Noto Sans Math) never becomes a token. Candidates that
+// render a fallback lose to webfont-rendered ones at the same triple.
 function needType(family, size, weight) {
   const cands = (tokens.type || []).filter((t) =>
     t.family[0] === family && Math.abs(t.size[0] - size) <= 0.01 && t.weight === weight);
   if (!cands.length) throw new Error(`type group not measured: ${family} ${size} w${weight}`);
-  cands.sort((a, b) => b.chars - a.chars);
-  const g = cands[0];
+  const web = cands.filter((g) => g.rendered?.webfont);
+  const pool = web.length ? web : cands;
+  pool.sort((a, b) => b.chars - a.chars);
+  const g = pool[0];
   if (g.lh == null) throw new Error(`type group has no line-height: ${family} ${size} w${weight}`);
   const ratio = Math.round((g.lh / g.size[0]) * 100) / 100;
-  return { family, size: g.size[0], weight: g.weight, lh: ratio, ls: String(g.ls) };
+  const face = (g.rendered?.webfont && g.rendered.family) ? g.rendered.family : g.family[0];
+  return { family: face, size: g.size[0], weight: g.weight, lh: ratio, ls: String(g.ls) };
 }
 
 // Per-site role config: the agent's naming judgement; every value asserted.
@@ -115,6 +124,10 @@ const SITES = {
       display: ['Geist Pixel', 54.72, 400], title: ['Geist Pixel', 46, 400],
       body: ['DM Mono', 12, 400], caption: ['DM Mono', 10.5, 400],
       button: ['DM Mono', 12, 500], label: ['DM Mono', 10.5, 600],
+      // F44: the page's sans stack declares Suisse Intl (no embedded file)
+      // and renders Inter — the body face lives in the YAML as rendered.
+      'body-sans': ['Suisse Intl', 16, 400],
+      'heading-sans': ['Suisse Intl', 17, 650],
     },
     rounded: { xs: 3, sm: 6, md: 8, lg: 16, pill: 999 },
     spacing: { xs: 2, sm: 8, md: 16, lg: 24, xl: 40, xxl: 80 },

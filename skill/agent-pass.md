@@ -26,10 +26,13 @@ variable names from `tokens.json` vars:
 - type: map the largest measured groups to display-xl … caption by 1440 size,
   keeping each group's exact size, weight and letter-spacing. `lineHeight`
   is the getdesign unitless ratio: measured line-height px ÷ measured 1440
-  font-size px, rounded to 2 decimals (never a px value). Only families the
-  page loaded (graphics.json with observed weights or saved files) may
-  appear in `fontFamily`. A stack-first face with no embedded file
-  (treg's body face) is described in prose, never in the token block.
+  font-size px, rounded to 2 decimals (never a px value). `fontFamily`
+  names the RENDERED face from tokens.json `rendered` (F44), not the
+  declared stack: declared "Suisse Intl" renders "Inter", declared
+  "General Sans" renders "General Sans Variable". Only rendered faces with
+  `webfont: true` may appear in the token block; local fallback coverage
+  (DejaVu Sans, Noto Sans Math) is described in prose, never tokenised.
+  Write `declared → rendered` in the Typography prose wherever they differ.
 - rounded / spacing: pick clean measured values (asserted, not rounded by you).
 - components: one entry per primary cluster kind (nav, button variants,
   cards, bands, footer). Colours/type/radii as `{token}` refs; padding as

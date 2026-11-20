@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { validateSite } from '../lib/validate.mjs';
+import { validateSite, collectMeasured } from '../lib/validate.mjs';
 import { publishSite } from '../lib/publish.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +53,19 @@ test('validator accepts a measured lh/size ratio and rejects a wrong one', () =>
   assert.equal(r.ok, false, 'wrong ratio must fail');
   assert.ok(r.problems.some((p) => String(p.value) === '1.99' && /lineHeight/.test(p.reason)),
     `lineHeight problem reported: ${JSON.stringify(r.problems)}`);
+});
+
+test('validator accepts rendered webfont faces but not fallback faces', () => {
+  // F44: "Suisse Intl" ships no file yet renders "Inter" (webfont); the
+  // validator must accept the rendered face in fontFamily. A fallback face
+  // (webfont false) must stay rejected.
+  const tokens = { type: [
+    { size: [16], lh: 24, rendered: { family: 'Inter', webfont: true } },
+    { size: [14], lh: 21, rendered: { family: 'DejaVu Sans', webfont: false } },
+  ] };
+  const M = collectMeasured(tokens, { animations: [] }, { fonts: [] });
+  assert.ok(M.fonts.has('inter'), 'rendered webfont accepted');
+  assert.ok(!M.fonts.has('dejavu sans'), 'fallback face rejected');
 });
 
 test('validator rejects broken YAML and dangling token refs', () => {

@@ -53,6 +53,17 @@ CLI and only reads `out/<site>/` files. Binds `127.0.0.1` only.
 
 `validate` and `publish` land in phase 8.
 
+## Skill (phase 10)
+
+`skill/design-capture/` is a portable skill for any project: `SKILL.md` (the
+pipeline: ensure engine → `capture --out ./design` → write DESIGN.md per
+`skill/agent-pass.md` → `validate` until clean → show evidence, `publish` on
+OK), `engine.lock` (pinned engine tag) and
+`scripts/ensure-engine.sh` (installs the engine once to
+`$DESIGN_ENGINE_HOME/<tag>`, default `~/.design-engine`). Engine outputs and
+DESIGN.md always land in the user's project; nothing is written inside the
+engine folder.
+
 Every stage has a 60 s timeout and one retry; a failed stage is recorded in
 `report.md` and later stages still run. `report.md` is always written, even
 when `open` itself fails.

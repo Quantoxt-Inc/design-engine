@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>panel with link columns (F58 follow-up)</title>
+<style>
+  html, body { margin: 0; background: #ffffff; color: #111111; font: 16px Arial, sans-serif; }
+  /* Two matching buttons in different sections: own opaque bg, LCA is body.
+     Their crop must NOT expand. */
+  .btn { display: inline-block; padding: 12px 24px; background: #b4231d; color: #ffffff; }
+  section { padding: 40px; }
+  /* Dark footer panel with two narrow link columns (treg cmp-48 shape): the
+     paint lives on the full-bleed footer (no padding, no radius); the
+     padding lives on the transparent inner wrapper. */
+  footer { background: #101014; color: #ffffff; margin: 1400px 0 200px; }
+  .foot-in { padding: 48px 40px; }
+  .cols { display: flex; gap: 64px; }
+  .col { width: 112px; }
+  .col a { display: block; color: #ffffff; font-size: 15px; padding: 6px 0; }
+</style></head>
+<body>
+  <section><a class="btn" href="#">Start free</a></section>
+  <section><a class="btn" href="#">GitHub</a></section>
+  <footer>
+    <div class="foot-in">
+      <div class="cols">
+        <div class="col"><a href="#">One</a><a href="#">Two</a><a href="#">Three</a><a href="#">Four</a></div>
+        <div class="col"><a href="#">Five</a><a href="#">Six</a><a href="#">Seven</a><a href="#">Eight</a></div>
+      </div>
+    </div>
+  </footer>
+</body></html>

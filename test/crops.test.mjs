@@ -191,6 +191,39 @@ test('F58: extractComponents prefers a stable rep and skips crops for fully tran
   assert.ok(!mixed.components[0].cropSkip, 'stable member becomes the rep');
 });
 
+test('F58 follow-up: a link-column cluster crops its visual container', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/component-panel.html`, { kind: 'live' });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'de-panel-'));
+  try {
+    const { rows, png } = await snapshotAndStitch(handle, path.join(tmp, 'panel.png'));
+    const { components, components_minor } = extractComponents(rows, {});
+    const all = [...components, ...components_minor];
+    // The two .col divs cluster (same padding, same [a,a,a,a] children).
+    const cols = all.find((c) => c.count === 2
+      && JSON.stringify(c.fingerprint.kids) === JSON.stringify(['a', 'a', 'a', 'a']));
+    assert.ok(cols, 'link columns cluster');
+    assert.ok(Math.abs(cols.bbox[2] - 112) < 8, `rep is the narrow column, w=${cols.bbox[2]}`);
+    assert.ok(cols.crop_box, 'cluster carries the visual container box');
+    assert.ok(cols.crop_box[2] >= 1400, `container is the full-bleed footer, w=${cols.crop_box[2]}`);
+    assert.ok(Math.abs(cols.crop_box[0]) < 4, `container starts at the page edge, x=${cols.crop_box[0]}`);
+    assert.ok(cols.crop_box[2] * cols.crop_box[3] <= 25 * 2 * cols.bbox[2] * cols.bbox[3],
+      'container is panel-scale, not page-scale');
+    // The crop of the container is the dark panel, not a thin slice.
+    const { crops } = cropAligned(png, [{ id: cols.id, bbox: cols.crop_box }]);
+    assert.equal(crops.length, 1);
+    assert.ok(fraction(crops[0].png, '#101014') > 0.5, 'container crop is mostly the panel colour');
+    // Negative control: buttons with their own opaque bg never expand, even
+    // though both live under body.
+    const btns = all.find((c) => c.name === 'button' && c.count === 2);
+    assert.ok(btns, 'matching buttons cluster');
+    assert.ok(!btns.crop_box, 'self-painted reps keep their own box');
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
 test('F58: isBlankPng + dropBlank drop uniform regions, keep real content', () => {
   const solid = new PNG({ width: 248, height: 18 });
   solid.data.fill(248);

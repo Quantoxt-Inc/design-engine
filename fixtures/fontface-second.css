@@ -1,0 +1,8 @@
+/* F61: second-origin stylesheet whose font url is relative — it must resolve
+   against THIS file's host, not the page that links it. */
+@font-face {
+  font-family: "DE Linked";
+  src: url("fonts/de-test.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>assets across origins + redirect (F61)</title>
+<!-- Second-origin stylesheet with a RELATIVE font url: resolves against the
+     stylesheet's own host (face.from), not the page. -->
+<link rel="stylesheet" href="__SECOND__/fontface-second.css">
+<style>
+  /* Second-origin font, absolute url (fontshare-like CDN case). */
+  @font-face {
+    font-family: "DE Second";
+    src: url("__SECOND__/fonts/de-test.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+  html, body { margin: 0; background: #ffffff; color: #111111; }
+  .use-second { font-family: "DE Second", sans-serif; font-size: 20px; }
+  .use-linked { font-family: "DE Linked", sans-serif; font-size: 20px; }
+  /* CSS background-image illustration (omniroute doodle-snake case). */
+  .illus {
+    width: 400px; height: 200px;
+    background-image: url("img-tile.png");
+    background-repeat: no-repeat;
+  }
+  h1 { font-size: 40px; }
+  h1 img { width: 60px; height: 30px; }
+  h1 svg { width: 34px; height: 34px; }
+</style></head>
+<body>
+  <!-- <img> and inline SVG inside a heading (dusk H1 cat case). -->
+  <h1>Our <img id="h1img" src="img-hero.png" alt="cat"> studio
+    <svg viewBox="0 0 34 34" width="34" height="34"><circle cx="17" cy="17" r="14" fill="#b4231d"/></svg>
+  </h1>
+  <p class="use-second">Second-origin font renders here.</p>
+  <p class="use-linked">Linked-stylesheet font renders here.</p>
+  <div class="illus"></div>
+  <!-- Cross-origin image behind a redirect (google s2 → gstatic case):
+       same-origin URL, 302 to the second origin. -->
+  <img id="redir" src="/redir-local" alt="redirected illustration">
+</body></html>

@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "studio",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["studio.mjs", "--port", "4321", "--no-open"],
+      "port": 4321
+    },
+    {
+      "name": "samples",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "4322", "--bind", "127.0.0.1", "--directory", "out"],
+      "port": 4322
+    }
+  ]
+}

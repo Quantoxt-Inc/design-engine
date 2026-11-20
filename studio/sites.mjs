@@ -20,6 +20,12 @@ export const EVIDENCE_TYPES = {
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
   '.otf': 'font/otf',
+  // Phase 7: WebGL shader sources the canvas view fetches + shows together.
+  '.vert': 'text/plain; charset=utf-8',
+  '.frag': 'text/plain; charset=utf-8',
+  '.glsl': 'text/plain; charset=utf-8',
+  // Rive files are linked only (the runtime limit is stated in the view).
+  '.riv': 'application/octet-stream',
 };
 
 export function validSite(site) {

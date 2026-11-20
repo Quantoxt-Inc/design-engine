@@ -41,6 +41,11 @@ test('validSite rejects traversal and junk', () => {
 test('siteFile stays inside out/<site> and allows only evidence types', () => {
   const out = makeOut();
   assert.ok(siteFile(out, 'good.test', 'evidence/page-1440.png')?.endsWith('page-1440.png'));
+  // Phase 7 shaders ride the same endpoint (canvas view fetches them).
+  assert.ok(siteFile(out, 'good.test', 'assets/shaders/w1.vert')?.endsWith('w1.vert'));
+  assert.ok(siteFile(out, 'good.test', 'assets/shaders/w1.frag')?.endsWith('w1.frag'));
+  assert.equal(siteFile(out, 'good.test', '../evil'), null);
+  assert.equal(siteFile(out, '../evil', 'report.md'), null);
   assert.equal(siteFile(out, 'good.test', '../../etc/passwd'), null);
   assert.equal(siteFile(out, 'good.test', 'evidence/x.exe'), null);
   assert.equal(siteFile(out, '../evil', 'report.md'), null);

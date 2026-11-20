@@ -39,28 +39,64 @@ async function api(path, opts) {
   return body;
 }
 
-/* minimal markdown render for our own report.md */
+/* F48: soft-wrapped source lines join into one paragraph; GFM tables render;
+   {group.name} refs render as chips ({colors.x} with a swatch from the
+   frontmatter palette, parsed per view before calling renderMd). */
+let designColorHex = new Map(); // DESIGN.md frontmatter colors key -> hex
+function refCode(c) {
+  const m = /^\{(colors|typography|components?|rounded|spacing|motion)\.([A-Za-z0-9_-]+)\}$/.exec(String(c).trim());
+  if (!m) return `<code>${esc(c)}</code>`;
+  if (m[1] === 'colors') {
+    const hex = designColorHex.get(m[2]);
+    if (hex) return `<span class="refchip"><i style="background:${esc(hex)}"></i><code>{colors.${esc(m[2])}}</code></span>`;
+  }
+  return `<code>{${esc(m[1])}.${esc(m[2])}}</code>`;
+}
+function inline(t) {
+  const codes = [];
+  let s = String(t).replace(/`([^`]+)`/g, (mm, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s);
+  s = s.replace(/\u0000(\d+)\u0000/g, (mm, i) => refCode(codes[Number(i)]));
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // F48: bare {group.name} refs (no backticks in source) render the same way.
+  return s.split(/(<[^>]+>)/g).map((seg, i) => i % 2 ? seg : seg.replace(/\{(colors|typography|components?|rounded|spacing|motion)\.([A-Za-z0-9_-]+)\}/g, (mm, g, n) => refCode(`{${g}.${n}}`))).join('');
+}
 function renderMd(md) {
   const lines = String(md || '').split('\n');
-  let html = '', inList = false;
-  const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  for (const line of lines) {
+  let html = '', para = [], inList = false;
+  const flushPara = () => { if (para.length) { html += `<p>${inline(para.join(' '))}</p>`; para = []; } };
+  const flushList = () => { if (inList) { html += '</ul>'; inList = false; } };
+  const clsOf = (line) => /FAILED|failed|TRUNCATED|DISABLED/.test(line) ? ' class="bad"' : (/^All stages passed/.test(line) ? ' class="ok"' : '');
+  const cellsOf = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+  const isSep = (l) => /^\s*\|?[\s:|-]+\|?\s*$/.test(l) && /-/.test(l) && l.includes('|');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     const h = line.match(/^(#{1,3}) (.*)/);
-    if (h) {
-      if (inList) { html += '</ul>'; inList = false; }
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && isSep(lines[i + 1])) {
+      flushPara(); flushList();
+      html += '<table><thead><tr>' + cellsOf(line).map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        html += '<tr>' + cellsOf(lines[i]).map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>';
+        i++;
+      }
+      html += '</tbody></table>';
+      i--;
+    } else if (h) {
+      flushPara(); flushList();
       html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
     } else if (/^- /.test(line)) {
+      flushPara();
       if (!inList) { html += '<ul>'; inList = true; }
-      const cls = /FAILED|failed|TRUNCATED|DISABLED/.test(line) ? ' class="bad"' : (/^All stages passed/.test(line) ? ' class="ok"' : '');
-      html += `<li${cls}>${inline(line.slice(2))}</li>`;
+      html += `<li${clsOf(line)}>${inline(line.slice(2))}</li>`;
     } else if (!line.trim()) {
-      if (inList) { html += '</ul>'; inList = false; }
+      flushPara(); flushList();
     } else {
-      if (inList) { html += '</ul>'; inList = false; }
-      html += `<p>${inline(line)}</p>`;
+      flushList();
+      para.push(line.trim());
     }
   }
-  if (inList) html += '</ul>';
+  flushPara(); flushList();
   return `<div class="report">${html}</div>`;
 }
 
@@ -118,6 +154,18 @@ function annotateAll(root = document) {
   root.querySelectorAll('.shotwrap[data-annotate]').forEach(annotateShot);
 }
 
+/* F45d: optional evidence (frame sheets, crops, SVG files, gradient crops)
+   may be absent from old captures — hide the tile instead of showing a
+   broken image or logging a 404. Views mark such imgs data-opt. */
+document.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t && t.tagName === 'IMG' && t.dataset && t.dataset.opt !== undefined) {
+    const row = t.closest('.imgrow, .gradrow, .iconcell, .cropwrap, .lottierow');
+    if (row) row.classList.add('hide');
+    else t.classList.add('hide');
+  }
+}, true);
+
 /* ---------------- home ---------------- */
 async function viewHome() {
   figNo = 0;
@@ -169,18 +217,20 @@ async function viewHome() {
           `<span style="flex:${Math.max(c.share, 0.004)};background:${esc(c.hex)}" title="${esc(c.hex)} ${(c.share * 100).toFixed(1)}%"></span>`).join('');
         const top = [...(tokens.type || [])].sort((a, b) => b.chars - a.chars)[0];
         if (top && gfx && gfx.phase !== 0) {
-          const fam = top.family[0];
-          const face = (gfx.fonts || []).find((f) => f.file && f.family === fam) || (gfx.fonts || []).find((f) => f.file);
+          const declared = top.family[0];
+          // F44: name the face that renders, not just the declared stack.
+          const rendFam = (top.rendered && top.rendered.family) || declared;
+          const face = (gfx.fonts || []).find((f) => f.file && f.family === rendFam) || (gfx.fonts || []).find((f) => f.file);
           if (face) {
             const st = document.createElement('style');
             st.textContent = `@font-face{font-family:"FP-${site}";src:url("/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent(face.file)}") format("${esc(face.format || 'woff2')}");font-display:swap;}`;
             document.head.appendChild(st);
             const ft = card.querySelector('.ftype');
             ft.style.fontFamily = `"FP-${site}",sans-serif`;
-            ft.textContent = `${fam} Ag`;
-            ft.title = `${fam} · ${top.size.join(' / ')} px`;
+            ft.textContent = `${rendFam} Ag`;
+            ft.title = rendFam !== declared ? `declared ${declared} → renders as ${rendFam}` : `${rendFam} · ${top.size.join(' / ')} px`;
           } else {
-            card.querySelector('.ftype').textContent = `${top.family[0]} Ag`;
+            card.querySelector('.ftype').textContent = `${rendFam} Ag`;
           }
         }
         const n = (a) => a?.length ?? 0;
@@ -303,6 +353,70 @@ async function viewTokens(site, which, tokens, ov, nav) {
     const colors = tokens.colors || [];
     const useTotal = (c) => Object.values(c.uses || {}).reduce((a, v) => a + v, 0) || 1;
     const useKind = (k) => /text/i.test(k) ? 'text' : /surface|background/i.test(k) ? 'surface' : /border/i.test(k) ? 'border' : /shadow/i.test(k) ? 'shadow' : 'accent';
+    const useBar = (uses) => {
+      const e = Object.entries(uses || {});
+      return `<span class="usagebar" title="${esc(e.map(([k, v]) => `${k} ${v}`).join(' · '))}">${e.map(([k, v]) => `<span class="u-${useKind(k)}" style="flex:${v}"></span>`).join('')}</span>`;
+    };
+    // F53: tiny var-less same-hue clusters (rainbow noise) fold into one
+    // "spectrum (n)" row. Named (var) and grey colors always stay.
+    const hueOf = (hex) => {
+      const m = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(String(hex || '')) || /^#([0-9a-fA-F]{3})$/.exec(String(hex || ''));
+      if (!m) return null;
+      const h1 = m[1];
+      const r = parseInt(h1.length === 3 ? h1[0] + h1[0] : h1.slice(0, 2), 16);
+      const g = parseInt(h1.length === 3 ? h1[1] + h1[1] : h1.slice(2, 4), 16);
+      const b = parseInt(h1.length === 3 ? h1[2] + h1[2] : h1.slice(4, 6), 16);
+      const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255;
+      if (mx - mn < 0.08 || mx === 0) return null;
+      const d = mx - mn;
+      let hh = mx === r / 255 ? ((g - b) / 255 / d) % 6 : mx === g / 255 ? (b - r) / 255 / d + 2 : (r - g) / 255 / d + 4;
+      return ((hh * 60) + 360) % 360;
+    };
+    const buckets = new Map();
+    for (const c of colors) {
+      const h = hueOf(c.hex);
+      if (!c.var && (c.share || 0) < 0.005 && h != null) {
+        const b = Math.floor(h / 30);
+        if (!buckets.has(b)) buckets.set(b, []);
+        buckets.get(b).push(c);
+      }
+    }
+    const folded = new Set();
+    for (const arr of buckets.values()) if (arr.length >= 2) arr.forEach((c) => folded.add(c));
+    const colorRow = (c) => `
+          <div class="denserow">
+            <span class="chip" style="background:${esc(c.hex)}" title="${esc(c.hex)}"></span>
+            <code>${esc(c.hex)}</code>
+            <span class="mono muted">${esc(c.var || '—')}</span>
+            <span class="mono num">${(c.share * 100).toFixed(1)}%</span>
+            ${useBar(c.uses)}
+            ${c.boxes?.length ? `<button type="button" class="hl mini" data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 60)))}' data-site="${esc(site)}">${c.boxCount}◻</button>` : '<span></span>'}
+          </div>
+          <div class="shotwrap hide" data-annotate style="max-height:300px;overflow:auto"></div>`;
+    const seenBucket = new Set();
+    let foldedCount = 0;
+    const colorRows = [];
+    for (const c of colors) {
+      if (folded.has(c)) {
+        const b = Math.floor(hueOf(c.hex) / 30);
+        if (seenBucket.has(b)) continue;
+        seenBucket.add(b);
+        const arr = buckets.get(b);
+        foldedCount += arr.length;
+        const share = arr.reduce((a, x) => a + (x.share || 0), 0);
+        const merged = {};
+        for (const x of arr) for (const [k, v] of Object.entries(x.uses || {})) merged[k] = (merged[k] || 0) + v;
+        colorRows.push(`
+          <div class="denserow specrow">
+            <span class="specstrip" title="${esc(arr.map((x) => x.hex).join(' '))}">${arr.map((x) => `<i style="background:${esc(x.hex)}"></i>`).join('')}</span>
+            <code>spectrum (${arr.length})</code>
+            <span class="mono muted">hue ${b * 30}–${b * 30 + 30}°</span>
+            <span class="mono num">${(share * 100).toFixed(1)}%</span>
+            ${useBar(merged)}
+            <span></span>
+          </div>`);
+      } else colorRows.push(colorRow(c));
+    }
     app.innerHTML = head + `
       <p class="ground-note">Judge colours on both grounds — toggle <b>ground</b> above. Swatches sit on neutral grey; the chrome carries no hue of its own.</p>
       <figure class="plate"><div class="plate-body">
@@ -312,18 +426,9 @@ async function viewTokens(site, which, tokens, ov, nav) {
       <figure class="plate"><div class="plate-body">
         <h3 style="margin-top:0">Clusters <span class="mono muted" style="font-weight:400">· usage: <span class="key"><i class="sw u-text"></i>text</span> <span class="key"><i class="sw u-surface"></i>surface</span> <span class="key"><i class="sw u-border"></i>border</span> <span class="key"><i class="sw u-accent"></i>accent</span></span></h3>
         <div class="denserows">
-        ${colors.map((c) => `
-          <div class="denserow">
-            <span class="chip" style="background:${esc(c.hex)}" title="${esc(c.hex)}"></span>
-            <code>${esc(c.hex)}</code>
-            <span class="mono muted">${esc(c.var || '—')}</span>
-            <span class="mono num">${(c.share * 100).toFixed(1)}%</span>
-            <span class="usagebar" title="${esc(Object.entries(c.uses || {}).map(([k, v]) => `${k} ${v}`).join(' · '))}">${Object.entries(c.uses || {}).map(([k, v]) => `<span class="u-${useKind(k)}" style="flex:${v}"></span>`).join('')}</span>
-            ${c.boxes?.length ? `<button type="button" class="hl mini" data-boxes='${esc(JSON.stringify(c.boxes.slice(0, 60)))}' data-site="${esc(site)}">${c.boxCount}◻</button>` : '<span></span>'}
-          </div>
-          <div class="shotwrap hide" data-annotate style="max-height:300px;overflow:auto"></div>`).join('')}
+        ${colorRows.join('')}
         </div>
-      </div>${fig(`${site} · colours`, 'chip · hex · site var · share · usage bar')}</figure>
+      </div>${fig(`${site} · colours`, `${colorRows.length} rows · ${colors.length} clusters${foldedCount ? ` · ${foldedCount} tiny hues folded` : ''}`)}</figure>
       ${tokens.contrast?.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Contrast pairs</h3>
         <div class="aatiles">${tokens.contrast.map((p) => `
           <div class="aatile" style="color:${esc(p.fg)};background:${esc(p.bg)}" title="${esc(p.fg)} on ${esc(p.bg)} ×${p.count}"><span aria-hidden="true">Aa</span><span class="mono">${p.ratio}:1</span></div>`).join('')}
@@ -353,23 +458,32 @@ async function viewTokens(site, which, tokens, ov, nav) {
       st.textContent = saved.map((f) => `@font-face{font-family:"TY-${esc(f.family)}";src:url("/api/sites/${esc(site)}/file?path=${encodeURIComponent(f.file)}") format("${esc(f.format || 'woff2')}");font-display:swap;}`).join('\n');
       document.head.appendChild(st);
     }
+    // F52: ladder covers every measured size step up to the largest display
+    // size (scale steps + every group size), each Ag in that step's own face.
+    const sizeGroup = new Map();
+    for (const g of tokens.type || []) for (const s of g.size || []) if (!sizeGroup.has(s)) sizeGroup.set(s, g);
+    const ladderSteps = [...new Set([...(tokens.type_scale?.steps || []), ...sizeGroup.keys()])].sort((a, b) => a - b)
+      .map((s) => { const g = sizeGroup.get(s); const fam = g ? g.family[0] : null; const rend = (g && g.rendered && g.rendered.family) || null; return [s, fam, rend]; });
     app.innerHTML = head + `
       <figure class="plate"><div class="plate-body">
         <h3 style="margin-top:0">Scale ladder <span class="mono muted" style="font-weight:400">· real sizes on baseline rules${tokens.type_scale?.ratio ? ` · ratio ${tokens.type_scale.ratio}` : ''}</span></h3>
-        <div class="ladder">${(tokens.type_scale?.steps || []).map((s) => `
-          <div class="rung"><span class="mono muted">${s}</span><span class="rungspec" style="font-size:${s}px">Ag</span></div>`).join('')}
+        <div class="ladder">${ladderSteps.map(([s, fam, rend]) => `<div class="rung"><span class="mono muted runglab"><span>${s}</span>${fam ? `<span class="face" title="declared ${esc(fam)} renders as ${esc(rend || fam)}">${esc((rend && rend !== fam) ? "→" + rend : fam)}</span>` : ``}</span></span><span class="rungspec" style="font-size:${s}px${faceOf(rend || fam) ? ";font-family:" + "'" + "TY-" + esc(rend || fam) + "'" + ",sans-serif" : ""}">Ag</span></div>`).join("")}
         </div>
-      </div>${fig(`${site} · scale`, `${(tokens.type_scale?.steps || []).length} steps${tokens.type_scale?.minor?.length ? ` · ${tokens.type_scale.minor.length} minor` : ''}`)}</figure>
+      </div>${fig(`${site} · scale`, `${ladderSteps.length} steps · every measured size to the largest display${tokens.type_scale?.minor?.length ? ` · ${tokens.type_scale.minor.length} minor` : ''}`)}</figure>
       <figure class="plate"><div class="plate-body">
         <h3 style="margin-top:0">Groups <span class="mono muted" style="font-weight:400">· set in the site's own faces${saved.length ? '' : ' (no font files captured — studio grotesk stand-in)'}</span></h3>
         ${(tokens.type || []).slice(0, 24).map((g) => {
           const fam = g.family[0];
-          const has = !!faceOf(fam);
+          // F44: name the face that renders; `rendered` is absent on old captures.
+          const rendFam = (g.rendered && g.rendered.family) || fam;
+          const has = !!faceOf(rendFam);
+          const rendNote = rendFam !== fam ? ` declared ${fam} \u2192 renders as ${rendFam}${g.rendered.webfont ? ' (web font)' : ' (local)'}` : '';
+          const faceNote = !has ? ' (face file not captured — stand-in)' : '';
           const stack = g.family.slice(1).join(', ');
           return `
-          <div class="specimen" style="font-family:${has ? `"TY-${esc(fam)}",` : ''}sans-serif">
-            <div style="font-size:${g.size[0]}px;font-weight:${g.weight};line-height:1.15">${esc(fam)} Ag</div>
-            <div class="mono muted" style="font-size:11.5px;margin-top:6px;font-family:var(--mono)">${esc(fam)}${stack ? ` <button type="button" class="fb linklike" data-stack="${esc(stack)}">+ fallbacks</button><span class="fbfull hide">, ${esc(stack)}</span>` : ''} · ${g.size.join(' / ')} px @1440/768/375 · w${g.weight} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · ${g.roles.map(esc).join(', ')}` : ''}</div>
+          <div class="specimen" style="font-family:${has ? `'TY-${esc(rendFam)}',` : ''}sans-serif">
+            <div style="font-size:${g.size[0]}px;font-weight:${g.weight};line-height:1.15">${esc(rendFam)} Ag</div>
+            <div class="mono muted" style="font-size:11.5px;margin-top:6px;font-family:var(--mono)">${rendNote ? rendNote.slice(1) : esc(fam)}${faceNote}${stack ? ` <button type="button" class="fb linklike" data-stack="${esc(stack)}">+ fallbacks</button><span class="fbfull hide">, ${esc(stack)}</span>` : ''} · ${g.size.join(' / ')} px @1440/768/375 · w${g.weight} · lh ${g.lh ?? 'normal'} · ls ${esc(g.ls)} · ${g.chars} chars${g.roles.length ? ` · ${g.roles.map(esc).join(', ')}` : ''}</div>
           </div>`;
         }).join('')}
         ${(tokens.type || []).length > 24 ? `<p class="mono muted">+ ${(tokens.type || []).length - 24} more groups (see tokens.json)</p>` : ''}
@@ -384,11 +498,14 @@ async function viewTokens(site, which, tokens, ov, nav) {
   if (which === 'layout') {
     const s = tokens.space || {};
     const maxStep = Math.max(1, ...((s.steps || [1]).map((v) => Math.abs(Number(v)))));
-    const barLabel = (v, h) => h >= 30 ? `<span>${v}</span>` : '';
+    // F51: label at most ~12 ticks so x labels never overlap; the rest keep
+    // their value in the title.
+    const keepTick = Math.max(1, Math.ceil((s.steps || []).length / 12));
+    const barLabel = (v, h, i, n) => ((i % keepTick === 0 || i === n - 1) ? `<span>${v}</span>` : '');
     app.innerHTML = head + `
       <figure class="plate"><div class="plate-body">
         <h3 style="margin-top:0">Spacing${s.base == null ? ' <span class="mono muted" style="font-weight:400;font-size:12px">· no clean base unit (fractional scale)</span>' : ` · base unit <span class="mono">${s.base}</span>`}</h3>
-        <div class="barwrap"><div class="bars" role="img" aria-label="spacing steps">${(s.steps || []).map((v) => { const h = Math.max(4, (Math.abs(v) / maxStep) * 100); return `<div class="bar" style="height:${h}%" title="${v}px${v < 0 ? ' (negative)' : ''}">${barLabel(v, h)}</div>`; }).join('')}</div></div>
+        <div class="barwrap"><div class="bars" role="img" aria-label="spacing steps">${(s.steps || []).map((v, i, a) => { const h = Math.max(4, (Math.abs(v) / maxStep) * 100); return `<div class="bar" style="height:${h}%" title="${v}px${v < 0 ? ' (negative)' : ''}">${barLabel(v, h, i, a.length)}</div>`; }).join('')}</div></div>
         <p class="mono muted" style="font-size:11.5px">gaps: ${(s.gap || []).map((g) => `${g.v}×${g.n}`).join(', ') || '—'} · gutters 1440/768/375: ${[1440, 768, 375].map((w) => s.gutters?.[w] ?? '?').join(' / ')} px body padding</p>
       </div>${fig(`${site} · spacing`, `${(s.steps || []).length} steps${s.base == null ? ', no clean base' : `, base ${s.base}`}`)}</figure>
       <figure class="plate"><div class="plate-body">
@@ -419,7 +536,7 @@ async function viewTokens(site, which, tokens, ov, nav) {
   const states = tokens.states || {};
   const card = (c) => `
     <figure class="plate card">
-      ${c.crop ? `<div class="cropwrap"><img loading="lazy" src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">${c.bbox ? `<span class="dimlabel">${c.bbox.slice(2).map((v) => Math.round(v)).join('×')}</span>` : ''}</div>` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
+      ${c.crop ? `<div class="cropwrap"><img loading="lazy" data-opt src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">${c.bbox ? `<span class="dimlabel">${c.bbox.slice(2).map((v) => Math.round(v)).join('×')}</span>` : ''}</div>` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
       <div class="plate-body">
         <p style="margin-top:0"><b>${esc(c.name)}</b> <code class="mono muted">${esc(c.id)}</code> <span class="mono muted">×${c.count}</span>${c.variants?.length > 1 ? ` <span class="badge solid">${c.variants.length} variants</span>` : ''}</p>
         ${c.states && states[c.states] ? `<p class="mono muted" style="font-size:11.5px">states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` · ${esc(states[c.states].transition)}` : ''}</p>` : ''}
@@ -465,7 +582,7 @@ async function viewGraphics(site, nav) {
         <h4 class="mono muted" style="margin:14px 0 6px">${k}s ×${byKind(k).reduce((a, s) => a + s.count, 0)}</h4>
         <div class="icongrid">${byKind(k).map((s) => `
           <div class="iconcell" title="${esc(s.set_name || s.id)} · ×${s.count} · ${esc(s.where || '')}${s.set_guess && s.set_guess !== 'unknown' ? ` · ${esc(s.set_guess)} ${s.set_score}` : ''}">
-            ${s.file ? `<img loading="lazy" src="${file(s.file)}" alt="">` : '<span class="muted">no file</span>'}
+            ${s.file ? `<img loading="lazy" data-opt src="${file(s.file)}" alt="">` : '<span class="muted">no file</span>'}
             <span>${esc(s.set_name || s.id)} ×${s.count}</span>
           </div>`).join('')}
         </div>` : '').join('')}
@@ -474,7 +591,7 @@ async function viewGraphics(site, nav) {
       <h3 style="margin-top:0">Images</h3>
       ${(gfx.images || []).slice(0, 40).map((im) => `
         <div class="imgrow">
-          ${im.file ? `<a href="${file(im.file)}" target="_blank" rel="noopener"><img loading="lazy" src="${file(im.file)}" alt=""></a>` : '<span class="muted">not saved</span>'}
+          ${im.file ? `<a href="${file(im.file)}" target="_blank" rel="noopener"><img loading="lazy" data-opt src="${file(im.file)}" alt=""></a>` : '<span class="muted">not saved</span>'}
           <div><p class="mono" style="margin:0"><b>${esc(im.role)}</b> · ${im.rendered ? im.rendered.join('×') : '?'} px${im.aspect ? ` · ${im.aspect}:1` : ''}${im.bytes ? ` · ${(im.bytes / 1024).toFixed(1)} KB` : ''}</p>
           <p class="mono muted" style="font-size:11.5px;margin:4px 0">${swatches(im.colors)} ${(im.treatments || []).join(' · ') || 'no treatment'}${im.alt ? ` · alt "${esc(im.alt)}"` : ''}${im.repeat ? ` · repeat ${esc(im.repeat)}` : ''}</p>
           <p class="mono muted" style="font-size:10.5px;margin:0;overflow-wrap:anywhere">${esc(im.src)}</p></div>
@@ -485,7 +602,7 @@ async function viewGraphics(site, nav) {
       <h3 style="margin-top:0">Gradients</h3>
       ${(gfx.gradients || []).map((g) => `
         <div class="gradrow">
-          ${g.crop ? `<img loading="lazy" src="${file(g.crop)}" alt="">` : ''}
+          ${g.crop ? `<img loading="lazy" data-opt src="${file(g.crop)}" alt="">` : ''}
           <div class="gradre" style="background:${esc(g.css)}" title="re-rendered from parsed stops"></div>
           <div class="mono" style="font-size:11.5px"><b>${esc(g.type)}${g.repeating ? ' repeating' : ''}</b> · ${esc(g.where)}${g.bbox ? ` · ${g.bbox.slice(2).join('×')} px` : ''}<br>
           <span class="muted">${g.stops.map((s) => `${s.hex}${s.positions.length ? ' ' + s.positions.join(' ') : ''}${s.cluster && s.cluster !== s.hex ? ' → ' + s.cluster : ''}`).join(' · ')}</span></div>
@@ -502,7 +619,7 @@ async function viewGraphics(site, nav) {
     </div>${fig(`${site} · fonts`, 'specimens in the captured faces; licence judged by the agent')}</figure>` : ''}
     ${((gfx.canvas || []).length || (gfx.lottie || []).length || (gfx.rive || []).length) ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Canvas / Lottie / Rive</h3><table class="meta">
       ${(gfx.canvas || []).map((c) => `<tr><th>canvas ${esc(c.id)}</th><td class="mono">${c.size.join('×')} · ${esc(c.summary)}</td></tr>`).join('')}
-      ${(gfx.lottie || []).map((l) => `<tr><th>lottie ${esc(l.id)}</th><td class="mono">${l.frames} frames · ${l.layers} layers · <a href="${file(l.file)}">file</a></td></tr>`).join('')}
+      ${(gfx.lottie || []).map((l) => `<tr><th>lottie ${esc(l.id)}</th><td class="mono">${l.frames} frames · ${l.layers} layers · ${l.file ? `<a href="${file(l.file)}">file</a>` : `file not saved`}</td></tr>`).join('')}
       ${(gfx.rive || []).map((r) => `<tr><th>rive ${esc(r.id)}</th><td class="mono"><a href="${file(r.file)}">file</a></td></tr>`).join('')}
     </table></div>${fig(`${site} · motion assets`, 'presence only — phase 7 replays them')}</figure>` : ''}
     ${(gfx.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${gfx.notes.map(esc).join(' · ')}</p>` : ''}`;
@@ -521,6 +638,17 @@ async function viewCanvas(site, nav) {
   const file = (rel) => `/api/sites/${esc(site)}/file?path=${encodeURIComponent(rel)}`;
   const canvases = gfx.canvas || [], webgl = gfx.webgl || [];
   const lottie = gfx.lottie || [], rive = gfx.rive || [];
+  // F45: GPU draw counts ride several shapes; show whichever is present.
+  const drawsText = (o) => {
+    if (!o) return '';
+    if (typeof o.draws === 'string') return o.draws;
+    const d = (o.draws && typeof o.draws === 'object') ? o.draws : o;
+    const num = (v) => (typeof v === 'number' && isFinite(v) ? v.toLocaleString('en-US') : null);
+    const a = num(d.drawArrays ?? d.arrays) ?? num(o.drawArrays);
+    const e = num(d.drawElements ?? d.elements) ?? num(o.drawElements);
+    if (a == null && e == null) return '';
+    return `drawArrays ${a ?? '\u2014'} \u00b7 drawElements ${e ?? '\u2014'}`;
+  };
   const hist = (bins) => {
     const b = bins || [];
     const mx = Math.max(1, ...b);
@@ -532,32 +660,43 @@ async function viewCanvas(site, nav) {
     <figure class="plate"><div class="plate-body">
       <h3 style="margin-top:0">canvas ${esc(c.id)} <span class="mono muted">· ${c.size.join('×')} px · ${esc(c.kind || '2d')} · ${c.frames || 0} draw frames</span></h3>
       <p class="mono" style="font-size:12px">${esc(c.summary || '')}</p>
-      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>` : '<p class="mono muted">no frame sheet</p>'}
+      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" data-opt class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>` : '<p class="mono muted">no frame sheet</p>'}
       <table class="meta">
         <tr><th>draw calls / frame</th><td class="mono">${Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</td></tr>
         <tr><th>composite ops</th><td class="mono">${Object.entries(c.compOps || {}).map(([k, v]) => `${k} ×${v}`).join(' · ') || (c.frames ? 'source-over only' : 'no draws observed')}</td></tr>
+        ${drawsText(c) ? `<tr><th>gpu draws</th><td class="mono">${drawsText(c)}</td></tr>` : ``}
         <tr><th>line lengths</th><td class="mono">${c.lineDist?.n ? `n=${c.lineDist.n} mean=${c.lineDist.mean}px ${hist(c.lineDist.bins)}` : 'no lines drawn'}</td></tr>
       </table>
     </div>${fig(`${site} · ${c.id}`, 'measured summary + region frame sheet')}</figure>`).join('') : '<p class="muted">No canvases on this page.</p>'}
-    ${webgl.length ? webgl.map((w) => `
+    ${webgl.length ? webgl.map((w) => {
+      // F45: .vert + .frag shown together; deduped programs carry count/ids.
+      const vert = (w.shaders || []).find((s) => s.endsWith('.vert'));
+      const frag = (w.shaders || []).find((s) => s.endsWith('.frag'));
+      const pair = [vert, frag].filter(Boolean);
+      const shown = pair.length ? pair : (w.shaders || []).slice(0, 2);
+      return `
     <figure class="plate"><div class="plate-body">
-      <h3 style="margin-top:0">shader ${esc(w.id)} <span class="mono muted">· uniforms: ${(w.uniforms || []).join(', ') || 'none captured'}${w.hasTime ? ' · time-like uniform live' : ''}</span></h3>
-      <p>${(w.shaders || []).map((s) => `<a class="btn" href="${file(s)}" target="_blank" rel="noopener">${esc(s.split('/').pop())}</a>`).join(' ')}</p>
-      <details><summary class="mono muted">shader source</summary><pre class="mono shsrc" data-src="${esc((w.shaders || []).find((s) => s.endsWith('.frag')) || w.shaders[0] || '')}">loading…</pre></details>
-      ${Object.entries(w.timeSamples || {}).map(([n, s]) => `<p class="mono muted" style="font-size:11.5px">${esc(n)}: ${s.length} samples, ${s.length ? `${s[0][1]} → ${s[s.length - 1][1]}` : '—'}</p>`).join('')}
-    </div>${fig(`${site} · ${w.id}`, 'GLSL saved from shaderSource; time-like uniform values per frame')}</figure>`).join('') : ''}
+      <h3 style="margin-top:0">shader ${esc(w.id)}${w.count > 1 ? ` \u00d7${w.count}` : ''} <span class="mono muted">\u00b7 uniforms: ${(w.uniforms || []).join(', ') || 'none captured'}${w.hasTime ? ' \u00b7 time-like uniform live' : ''}</span></h3>
+      ${Array.isArray(w.ids) && w.ids.length > 1 ? `<p class="mono muted" style="font-size:11.5px">programs: ${w.ids.map(esc).join(', ')}</p>` : ''}
+      ${drawsText(w) ? `<p class="mono" style="font-size:12px">gpu draws: ${drawsText(w)}</p>` : ''}
+      ${shown.length ? `<p>${shown.map((s) => `<a class="btn" href="${file(s)}" target="_blank" rel="noopener">${esc(s.split('/').pop())}</a>`).join(' ')}</p>
+      <details><summary class="mono muted">shader source (${shown.map((s) => esc(s.split('/').pop())).join(' + ')})</summary>${shown.map((s) => `<p class="mono muted" style="font-size:11px;margin:8px 0 2px">${esc(s.split('/').pop())}</p><pre class="mono shsrc" data-src="${esc(s)}">loading\u2026</pre>`).join('')}</details>` : '<p class="mono muted">no shader files saved</p>'}
+      ${Object.entries(w.timeSamples || {}).map(([n, s]) => `<p class="mono muted" style="font-size:11.5px">${esc(n)}: ${s.length} samples, ${s.length ? `${s[0][1]} \u2192 ${s[s.length - 1][1]}` : '\u2014'}</p>`).join('')}
+    </div>${fig(`${site} \u00b7 ${w.id}${w.count > 1 ? ` \u00d7${w.count}` : ''}`, 'GLSL saved from shaderSource; time-like uniform values per frame')}</figure>`; }).join('') : ''}
     ${gfx.three ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Three.js</h3><p class="mono" style="font-size:12px">${esc(gfx.three.summary || '')}</p></div>${fig(`${site} · three`, 'scene summary when a renderer is reachable')}</figure>` : ''}
     ${lottie.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Lottie ×${lottie.length}</h3>
       ${lottie.map((l) => `<div class="lottierow"><div class="lottieslot" data-file="${esc(l.file)}"></div>
-        <p class="mono muted" style="font-size:11.5px">v${esc(l.version || '?')} · ${l.frames} frames · ${l.layers} layers · <a href="${file(l.file)}">file</a> · ${esc(l.src || '')}</p></div>`).join('')}
+        <p class="mono muted" style="font-size:11.5px">v${esc(l.version || '?')} · ${l.frames} frames · ${l.layers} layers · ${l.file ? `<a href="${file(l.file)}">file</a>` : `file not saved`} · ${esc(l.src || '')}</p></div>`).join('')}
     </div>${fig(`${site} · lottie`, 'played with vendored lottie-web 5.12.2 (MIT, Bodymovin)')}</figure>` : ''}
     ${rive.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Rive ×${rive.length}</h3><table class="meta">
-      ${rive.map((r) => `<tr><th>${esc(r.id)}</th><td class="mono"><a href="${file(r.file)}">file</a> · ${(r.bytes / 1024).toFixed(1)} KB · state machine names need the Rive runtime</td></tr>`).join('')}
+      ${rive.map((r) => `<tr><th>${esc(r.id)}</th><td class="mono">${r.file ? `<a href="${file(r.file)}">file</a>` : `file not saved`} · ${typeof r.bytes === "number" ? `${(r.bytes / 1024).toFixed(1)} KB` : "size unknown"} · state machine names need the Rive runtime</td></tr>`).join('')}
     </table></div>${fig(`${site} · rive`, 'files saved from network bodies')}</figure>` : ''}
     ${(gfx.notes || []).filter((n) => /canvas|rive|particle/i.test(n)).map((n) => `<p class="mono muted" style="font-size:11.5px">note: ${esc(n)}</p>`).join('')}`;
   // Shader sources on demand (they can be long).
   document.querySelectorAll('pre.shsrc').forEach((pre) => {
-    fetch(file(pre.dataset.src)).then((r) => r.text()).then((t) => { pre.textContent = t.slice(0, 6000); }).catch(() => { pre.textContent = '(unreadable)'; });
+    const src = pre.dataset.src;
+    if (!src) { pre.textContent = '(not saved)'; return; }
+    fetch(file(src)).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((t) => { pre.textContent = t.slice(0, 6000); }).catch(() => { pre.textContent = '(not saved)'; });
   });
   // Lottie playback, vendored (no CDN, no captured code in the chrome).
   if (lottie.length) {
@@ -572,6 +711,7 @@ async function viewCanvas(site, nav) {
       }
       document.querySelectorAll('.lottieslot').forEach((slot) => {
         try {
+        if (!slot.dataset.file) { slot.innerHTML = '<p class="muted">file not saved</p>'; return; }
           window.lottie.loadAnimation({
             container: slot, renderer: 'svg', loop: true, autoplay: true,
             path: file(slot.dataset.file),
@@ -594,6 +734,10 @@ async function viewDesign(site, nav) {
   const { designMd, validation } = data;
   const probs = validation?.problems || [];
   const bodyOnly = String(designMd).replace(/^---[\s\S]*?---\r?\n?/, '');
+  // F48: frontmatter palette feeds the {colors.x} swatch chips in renderMd.
+  designColorHex = new Map();
+  const fm = String(designMd).match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (fm) for (const m of fm[1].matchAll(/^  ([A-Za-z0-9_-]+):\s*["']?(#[0-9a-fA-F]{3,8})["']?\s*$/gm)) designColorHex.set(m[1], m[2]);
   const byLine = new Map();
   for (const p of probs) {
     if (!byLine.has(p.line)) byLine.set(p.line, []);
@@ -666,15 +810,40 @@ async function viewMotion(site, nav) {
     if (t.type === 'load') return `load @${t.at ?? 0}s`;
     if (t.type === 'loop') return `loop · period ${t.period ?? a.duration ?? '?'}s`;
     if (t.type === 'hover' || t.type === 'focus') return `${t.type} · ${esc(t.via || 'forced')}`;
-    if (t.type === 'scroll-enter') return `scroll-enter @${t.at}px · thr ${t.threshold ?? '?'}${t.confirmed === false ? ' · unconfirmed' : ''}`;
+    if (t.type === 'scroll-enter') return `scroll-enter @${t.at}px`;
     if (t.type === 'scroll-linked') {
       const st = t.scrollTrigger ? ` · ST ${t.scrollTrigger.start ?? '?'}→${t.scrollTrigger.end ?? '?'}` : '';
       const js = t.js ? ' · js map' : '';
       return `scroll-linked${t.keyframes ? ` · ${esc(t.keyframes)}` : ''}${st}${js}`;
     }
     if (t.type === 'click') return 'click';
+    if (t.type === 'unknown' && t.at != null) return `unclassified @${t.at}s`;
     return esc(t.type || 'unknown');
   };
+  // F47: repeated selectors collapse to `sel ×n`; stagger prints only what
+  // the engine measured (no "from ?"); CSS transitions are labelled as such.
+  const selLine = (a) => {
+    const m = new Map();
+    for (const t of a.targets || []) { const s = t.selector || '?'; m.set(s, (m.get(s) || 0) + 1); }
+    if (!m.size) return 'no target';
+    const parts = [...m.entries()].map(([s, n]) => (n > 1 ? `${s} ×${n}` : s));
+    return parts.slice(0, 4).join(', ') + (parts.length > 6 ? ` +${parts.length - 4} more` : '');
+  };
+  const stagLine = (a) => {
+    const s = a.stagger;
+    if (!s) return '';
+    const bits = [`stagger each ${s.each}s`, `×${s.count ?? '?'}`];
+    if (s.order) bits.push(s.order);
+    if (s.from) bits.push(`from ${s.from}`);
+    if (s.verified) bits.push(`verified ${s.verified}`);
+    return bits.join(' · ');
+  };
+  const noTracks = (a) => {
+    if (a.source === 'raf') return `JS-sampled \u00b7 ${a.samples?.length ?? 0} recorder samples`;
+    if (a.source === 'transition') return `transition \u00b7 ${a.easing || a.easingRaw || '?'}`;
+    return `${a.source} \u00b7 no keyframe tracks${a.timing && a.timing !== 'declared-only' ? ` (${a.timing})` : ''}`;
+  };
+
   const effDur = (a) => (a.sampledMs ? a.sampledMs / 1000 : a.duration) || 0;
   const maxT = Math.max(0.001, ...anims.map((a) => (a.delay || 0) + effDur(a)));
   const bar = (a) => {
@@ -733,20 +902,46 @@ async function viewMotion(site, nav) {
   }).join('');
   app.innerHTML = `<h1>${esc(site)} · motion</h1>${nav}
     <p class="lede">${anims.length} animations · ${(mo.scroll_linked || []).length} scroll-linked · keyframes ${(mo.keyframes?.used || []).length} used / ${(mo.keyframes?.unused || []).length} unused · reduced motion ${mo.global?.reduced_motion_respected ? 'respected' : 'no observable change'}.</p>
-    ${[...groups.entries()].map(([t, list]) => `
-    <figure class="plate"><div class="plate-body">
-      <h3 style="margin-top:0">${esc(t)} <span class="mono muted" style="font-weight:400">· ${list.length}</span></h3>
-      ${list.map((a) => `
+    ${[...groups.entries()].map(([t, list], gi) => {
+      // F47: unsampled raf loops fold into one line; groups show the top 10.
+      const isZero = (a) => a.source === 'raf' && !(a.samples?.length) && !(a.tracks?.length);
+      const rafZero = list.filter(isZero);
+      const rest = list.filter((a) => !isZero(a));
+      const rowHtml = (a) => {
+        // Essence line for the collapsed details: the classification at a glance.
+        const essence = [
+          a.stagger ? `stagger ×${a.stagger.count ?? '?'}` : '',
+          a.repeat ? `repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` every ${a.repeat.period}s` : ''}` : '',
+          (a.tracks || []).length ? `tracks (${a.tracks.length})` : 'no tracks',
+          a.trigger?.type === 'scroll-enter' ? `thr ${a.trigger.threshold ?? '?'}${a.trigger.confirmed === false ? ' unconfirmed' : ''}` : '',
+          a.scrollMap ? 'scroll map' : '',
+          a.source === 'gsap' ? `gsap ${a.easing?.gsap || a.easing?.type || ''}`.trim() : '',
+          a.source === 'raf' ? 'JS-sampled' : '',
+        ].filter(Boolean).join(' · ');
+        return `
       <div class="mrow">
-        <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${(a.targets || []).map((x) => esc(x.selector)).join(', ') || 'no target'}${a.count > 1 ? ` · ×${a.count}` : ''}${a.stagger ? ` · stagger ${a.stagger.each}s ${a.stagger.order}` : ''}</span></p>
-        ${a.source === 'gsap' ? `<div class="mono muted" style="font-size:10.5px">gsap ease ${esc(a.easing?.gsap || a.easing?.type || '?')} · dur ${a.duration ?? '?'}s · delay ${a.delay ?? 0}s${a.stagger ? ` · stagger each ${a.stagger.each}s from ${esc(a.stagger.from || '?')}` : ''}${a.trigger?.scrollTrigger ? ` · ScrollTrigger ${a.trigger.scrollTrigger.start ?? '?'}→${a.trigger.scrollTrigger.end ?? '?'}` : ''}</div>` : ''}
-        ${a.scrollMap ? `<div class="mono muted" style="font-size:10.5px">scroll map · ${a.scrollMap.length} pts · range ${(a.scrollRange || []).join('–')}${a.timing === 'beginframe' ? ' · fitted' : ''}</div>${scrollSpark(a.scrollMap)}` : ''}
+        <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${esc(selLine(a))}${new Set((a.targets || []).map((t) => t.selector)).size > 1 && a.count > 1 ? ` · ×${a.count} total` : ``}</span></p>
         <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${a.delay ?? 0}s · dur ${a.duration ?? '—'}s</span>${bar(a)}</div>
-        ${a.stagger ? `<div class="mono muted" style="font-size:10.5px">stagger each ${a.stagger.each}s ×${a.stagger.count ?? '?'} ${esc(a.stagger.order || '')} from ${esc(a.stagger.from || '?')}${a.stagger.verified ? ` · verified ${esc(a.stagger.verified)}` : ''}</div>` : ''}
-        ${a.frames ? `<div style="margin:6px 0"><img src="${esc(`/api/sites/${site}/file?path=${encodeURIComponent(a.frames)}`)}" alt="frame sheet for ${esc(a.id)}" style="max-width:100%;border:1px solid var(--line)" loading="lazy"></div>` : ''}
-        ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : (a.source === 'raf' ? `<p class="mono muted" style="font-size:11px">JS-sampled · ${a.samples?.length ?? 0} recorder samples${a.samples?.length ? ` · period ${a.trigger?.period ?? '—'}s` : ''} · run the frames stage to fit</p>` : '<p class="mono muted" style="font-size:11px">no keyframe tracks (JS-sampled — see motion.json samples)</p>')}
-      </div>`).join('')}
-    </div>${fig(`${site} · ${t}`, `${list.length} animation(s) with declared easing`)}</figure>`).join('')}
+        <details><summary class="mono muted">${esc(essence)}</summary>
+        ${a.source === 'gsap' ? `<div class="mono muted" style="font-size:10.5px">gsap ease ${esc(a.easing?.gsap || a.easing?.type || '?')} · dur ${a.duration ?? '?'}s · delay ${a.delay ?? 0}s${a.trigger?.scrollTrigger ? ` · ScrollTrigger ${a.trigger.scrollTrigger.start ?? '?'}→${a.trigger.scrollTrigger.end ?? '?'}` : ''}</div>` : ''}
+        ${a.stagger ? `<div class="mono muted" style="font-size:10.5px">${stagLine(a)}</div>` : ``}
+        ${a.repeat ? `<div class="mono muted" style="font-size:10.5px">repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` · every ${a.repeat.period}s` : ''}</div>` : ``}
+        ${a.scrollMap ? `<div class="mono muted" style="font-size:10.5px">scroll map · ${a.scrollMap.length} pts · range ${(a.scrollRange || []).join('–')}${a.timing === 'beginframe' ? ' · fitted' : ''}</div>${scrollSpark(a.scrollMap)}` : ''}
+        ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : `<p class="mono muted" style="font-size:11px">${noTracks(a)}</p>`}
+        </details>
+      </div>`;
+      };
+
+      const shown = rest.slice(0, 6), extra = rest.slice(6);
+      const tlabel = t === 'unknown' ? 'unclassified' : t;
+      return `
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">${esc(tlabel)} <span class="mono muted" style="font-weight:400">· ${list.length}</span></h3>
+      ${rafZero.length ? `<p class="mono muted" style="font-size:11.5px" title="${esc(rafZero.map((a) => a.id).join(', '))}">${rafZero.length} JS loop${rafZero.length === 1 ? '' : 's'} not sampled (no recorder samples — run the frames stage to fit): ${rafZero.slice(0, 8).map((a) => esc(a.id)).join(', ')}${rafZero.length > 8 ? ` · +${rafZero.length - 8} more` : ''}</p>` : ''}
+      ${shown.map((a) => rowHtml(a)).join('')}
+      ${extra.length ? `<div class="hide" data-more="${gi}">${extra.map((a) => rowHtml(a)).join('')}</div><button type="button" class="btn" data-showall="${gi}">show all ${rest.length} (${extra.length} more)</button>` : ''}
+</div>${fig(`${site} · ${tlabel}`, `${list.length} animation(s)${rafZero.length ? ` · ${rafZero.length} unsampled loop(s) folded` : ``}`)}</figure>`; }).join('')}
+
     ${(mo.scroll_linked || []).length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Scroll-linked</h3><table class="meta">
       ${(mo.scroll_linked || []).map((s) => `<tr><th>${esc(s.id)}</th><td class="mono">${esc(s.prop)} · ${(s.map || []).length} pts · range ${(s.scrollRange || []).join('–')} · ${esc(s.target?.selector || '')} · ${esc(s.source || 'css')}</td><td>${scrollSpark(s.map)}</td></tr>`).join('')}
     </table></div>${fig(`${site} · scroll-linked`, 'value vs scrollY maps, not durations')}</figure>` : ''}
@@ -762,6 +957,12 @@ async function viewMotion(site, nav) {
       <p class="mono muted" id="moreplay-meta" style="font-size:11px"></p>
     </div>${fig(`${site} · replay`, 'stand-in box, tracks only — no site styles')}</figure>
     ${(mo.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${mo.notes.map(esc).join(' · ')}</p>` : ''}`;
+  // F47: collapsed groups reveal the rest on demand.
+  document.querySelectorAll('button[data-showall]').forEach((b) => b.addEventListener('click', () => {
+    const more = b.parentElement.querySelector(`[data-more="${b.dataset.showall}"]`);
+    if (more) more.classList.remove('hide');
+    b.remove();
+  }));
   // --- WAAPI replay on the stand-in box ---
   const box = document.getElementById('moreplay-box');
   const sel = document.getElementById('moreplay-sel');

@@ -2,6 +2,20 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~09:30 · F62/F64/F65 verified live · verdict: pass
+
+Re-captured treg and dusk into out-recheck/ (gitignored scratch), so the sample asset paths in out/ stay intact.
+- treg's button cluster crops the Google Ads button, not the hero.
+- treg's logo row has its crop back (it includes a sliver of the next logo, because the row is a moving marquee).
+- dusk's "download" crop shows the full word.
+
+Samples after F65, overseer scores (owner may override): treg 8, dusk 8, omniroute 8. Details in reviews.md.
+
+Open, low priority: F55 (replay check needs the measured artwork and a moving treg animation), F60 (omniroute
+capture takes 24 min), F63 (the skip-install flag writes .ready), the marquee crop sliver, and omniroute's
+terminal-header wrap. MOTION DESIGN branch `design-engine-bridge` (9aaaab4) is waiting for the owner to approve
+the merge.
+
 ## 2026-11-20 ~08:20 · F61 review · verdict: pass
 
 Root cause: asset bodies were indexed by the final response URL but looked up by the pre-redirect DOM URL (google s2

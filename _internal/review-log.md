@@ -2,6 +2,32 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~18:05 · F69/F70 fixed (builder)
+
+**F69 · fixed.** `test/motion.test.mjs` no longer waits a fixed 2500 ms
+before reading the inventory. New `waitForMotionInventory` polls every
+250 ms (bounded ~8 s) until the load-driven inventory is complete AND
+stable: all 7 load animations live (`grow`, `slide`, `drift`, 3× `pop`,
+`wabox`), no new CDP `animationStarted` events across 3 consecutive
+polls, and the rAF mover fully covered in the recorder (≥4 samples
+spanning ≥300 ms). Measured locally, all 7 load animations are announced
+by 0 ms, so the old sleep only masked flakes by handing buildMotion a
+possibly-busy page; the gate now hands the hover/scroll probes an idle
+page. `test/motion.test.mjs` 15/15 on 5 consecutive runs with
+`DESIGN_ENGINE_GPU=0` (each `timeout -k 10 200`).
+**F70 · fixed.** `readGpuRendererReal` (now exported, injectable `launch`)
+always closes its own probe browser: the fast path closes after the
+renderer read, the timeout-gate path closes in the outer `finally`
+(bounded 5 s wait), and a launch that resolves after the gate closes in
+the work promise's `finally` (single `closed` flag, so exactly one
+close). Three unit tests in `test/gpu.test.mjs` with mocked hung
+launch / hung `newPage`: gate-win closes (1 close), late-resolving
+launch closes (1 close), fast path closes exactly once. `npm test`
+131/131 green (was 128; +3 new). No live-site runs.
+Note: the full suite rewrites
+`_internal/studio-design/phase7-canvas-*.png` (the studio-canvas test
+screenshots its own UI); left uncommitted.
+
 ## 2026-11-20 · F67 builder close-out (F67 fixed, F68 left open)
 
 **F67 · fixed.** `captureSheets` scrolls instant now (`behavior:instant` + Lenis

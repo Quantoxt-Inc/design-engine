@@ -96,12 +96,54 @@ test('scrollEnterCandidates + moversFromLog: mining and rAF detection', () => {
 
 // ---- fixture test: full inventory on motion.html ----
 
+// F69: the fixed 2500 ms wait flaked on CI (7 vs 8 animations). Poll until
+// the load-driven inventory is complete AND stable, bounded at ~8 s, so a
+// fast or slow runner never snapshots a half-started page:
+// - all 7 load animations live (grow, slide, drift, 3x pop, wabox),
+// - no new CDP animationStarted events across 3 consecutive polls,
+// - the rAF mover has full coverage in the recorder (span >= 300 ms).
+// Hover/scroll-enter probes run later inside buildMotion with their own
+// event-based waits; this gate hands them an idle page.
+async function waitForMotionInventory(handle, { timeoutMs = 8000, pollMs = 250 } = {}) {
+  const t0 = Date.now();
+  let lastStarted = -1, stableRounds = 0;
+  for (;;) {
+    const live = await handle.page.evaluate(() => {
+      try { return document.getAnimations().length; } catch { return -1; }
+    }).catch(() => -1);
+    const started = (handle.state.animEvents || []).filter((e) => e.ev === 'started').length;
+    let moverReady = false;
+    try {
+      if (handle.state.motionContextId) {
+        const { readMotionLog } = await import('../lib/motion/recorder.mjs');
+        const log = await readMotionLog(handle.cdp, handle.state.motionContextId);
+        const byEl = new Map();
+        for (const e of log?.log || []) {
+          if (e.k !== 's' || !(e.t >= 0)) continue;
+          if (!byEl.has(e.el)) byEl.set(e.el, []);
+          byEl.get(e.el).push(e.t);
+        }
+        for (const ts of byEl.values()) {
+          if (ts.length >= 4 && ts[ts.length - 1] - ts[0] >= 300) { moverReady = true; break; }
+        }
+      } else moverReady = true; // no recorder (shouldn't happen with collectMotion)
+    } catch { /* unreadable yet: keep polling until the cap */ }
+    if (started === lastStarted) stableRounds++;
+    else { stableRounds = 0; lastStarted = started; }
+    if (live >= 7 && started >= 7 && stableRounds >= 2 && moverReady) {
+      return { ms: Date.now() - t0, live, started };
+    }
+    if (Date.now() - t0 >= timeoutMs) return { ms: Date.now() - t0, live, started, timedOut: true };
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+}
+
 test('motion.html matches hand-written motion.expected.json (subset)', async () => {
   const { server, port } = await serve(0);
   const handle = await openPage(`http://127.0.0.1:${port}/motion.html`, { kind: 'live', collectMotion: true });
   try {
     await handle.page.setViewportSize({ width: 1440, height: 900 });
-    await new Promise((r) => setTimeout(r, 2500));
+    await waitForMotionInventory(handle);
     const { rows } = await snapshotAndStitch(handle, `${process.env.TMPDIR || '/tmp'}/motion-fixture.png`);
     const sheets = await collectStyleSheets(handle);
     const tokens = extractTokens({

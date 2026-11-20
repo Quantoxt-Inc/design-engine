@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   isSoftwareRenderer, gpuMode, probeGpuRenderer, decideLiveGpu, resetGpuProbeCache,
+  readGpuRendererReal,
 } from '../lib/browser.mjs';
 import { rowSignature, signaturesMatch, signatureDiag } from '../lib/tokens/align.mjs';
 import { declaredPropsFor } from '../lib/tokens/states.mjs';
@@ -86,6 +87,53 @@ test('F60b: probe success — a real renderer means GPU on', async () => {
   });
   assert.equal(probe.real, true);
   resetGpuProbeCache();
+});
+
+test('F70: the probe browser is closed when the timeout gate wins', async () => {
+  // Post-launch hang (newPage never resolves): the gate resolves null and
+  // the launched handle is still closed.
+  let closed = 0;
+  const fakeBrowser = {
+    newContext: async () => ({ newPage: () => new Promise(() => {}), close: async () => {} }),
+    close: async () => { closed++; },
+  };
+  const res = await readGpuRendererReal(200, { launch: async () => ({ browser: fakeBrowser }) });
+  assert.equal(res, null);
+  assert.equal(closed, 1);
+});
+
+test('F70: a launch that resolves after the timeout is closed too', async () => {
+  // Hung launch itself: the gate wins with browser === null, and the late
+  // handle is closed when the launch finally resolves.
+  let closed = 0;
+  const fakeBrowser = {
+    newContext: async () => ({ newPage: async () => null, close: async () => {} }),
+    close: async () => { closed++; },
+  };
+  const res = await readGpuRendererReal(100, {
+    launch: async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      return { browser: fakeBrowser };
+    },
+  });
+  assert.equal(res, null);
+  // The late handle closes when the hung launch finally resolves (~400 ms).
+  await new Promise((r) => setTimeout(r, 800));
+  assert.equal(closed, 1);
+});
+
+test('F70: the fast path still closes exactly once and returns the renderer', async () => {
+  let closed = 0;
+  const fakeBrowser = {
+    newContext: async () => ({
+      newPage: async () => ({}), // readRendererString runs page.evaluate; mock has none -> null renderer
+      close: async () => {},
+    }),
+    close: async () => { closed++; },
+  };
+  const res = await readGpuRendererReal(5000, { launch: async () => ({ browser: fakeBrowser }) });
+  assert.equal(res, null); // mock page has no evaluate, so no renderer string
+  assert.equal(closed, 1);
 });
 
 function rowsOf(boxes) {

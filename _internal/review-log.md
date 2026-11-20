@@ -2,6 +2,15 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~10:30 · F55/F63/nits review (69a3ded) · verdict: pass, with F66
+
+Replay check redone with measured artwork. My visual verdicts: dusk kf:ring matches all 6 frames; treg
+wa:div-bentext#2 matches. omniroute kf:viz-pulse#2 does NOT match, though the builder logged "match".
+**F66 · low · open:** the captured frame at t=1.28 s is full strength while the replay is at 0.4, and the capture
+also changes stroke colour (grey-blue at 0.64 s), which the replay doesn't apply. Check the loop phase of the sheet's
+first frame (when did sampling start relative to the iteration?) and include colour tracks in play(). F63 fixed
+(.ready only after a full install). omniroute sample nits fixed (nowrap terminal bars, faded doodle edge).
+
 ## 2026-11-20 ~09:30 · F62/F64/F65 verified live · verdict: pass
 
 Re-captured treg and dusk into out-recheck/ (gitignored scratch), so the sample asset paths in out/ stay intact.

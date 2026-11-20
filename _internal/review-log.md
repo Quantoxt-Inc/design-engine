@@ -20,6 +20,14 @@ budget): 12/12 sheets, kf:viz-pulse#2 sheeted again, kf:viz-squeeze sheet
 pulse#2: same `#faf9f4` ground in all 6 cells). `npm test` 128/128 green.
 F68 (CI slowdown) untouched — needs a GPU-less-runner check, not this phase.
 
+## 2026-11-20 ~17:40 · F67 review (5430174) · verdict: pass; F66 confirmed
+
+Overseer opened the new sheets. kf:viz-squeeze shows the same orange block in all 7 cells, squeezing and returning
+(was drifting). omniroute now has 12/12 sheets (was 3), and its capture takes 6.7 min. Replay check of
+kf:viz-pulse#2 on the fresh capture: match (phase agrees in all 6 pairs), so **F66 fixed**. Note: replay-check
+reads out/<site> only; I ran it against out-perf3 through a temp copy. out/ still holds the older captures (the
+sample pages live there). F68 (CI slowdown) is next.
+
 ## 2026-11-20 ~17:10 · F60b review (dc17fbd) · verdict: pass on speed; F67 open
 
 omniroute full capture 12.0 → 6.5 min (GPU auto-default, probe + fallback; frames 245 → 126 s, no stage over 3 min).

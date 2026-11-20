@@ -2,6 +2,13 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~07:20 · QA round 2 fixes (414027a) · verdict: pass on fixtures, live confirmation pending re-capture
+
+F56–F59 landed with tests (103/103). Not confirmed live yet: gateway-flow is still "unclassified" in the saved
+motion.json, and the k4 transparent label and crop skips need fresh captures. These get checked after the F61
+re-capture. cmp-48 was kept as "varied", but its box is the wrong region (a narrow slice of a wide panel). That's in
+the F61 brief.
+
 ## 2026-11-20 ~07:05 · sample QA round 2 (refresh session) · verdict: big step, 6/10 each (was 2–3)
 
 The composites in out/qa/cmp-<site>-2.png now match the live structure, copy, order and type on all three. What's

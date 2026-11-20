@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PNG } from 'pngjs';
 import { openPage } from '../lib/browser.mjs';
 import { serve } from './helpers/server.mjs';
 import { sampleTimeline } from '../lib/motion/frames-sample.mjs';
@@ -73,3 +77,75 @@ test('sampleTimeline: unreadable clocks note and drain, no throw', async () => {
     await new Promise((r) => server.close(r));
   }
 }, { timeout: 120000 });
+
+// F67: frame-sheet framing on a smooth-scroll page with an infinite scaleY
+// loop below the fold (omniroute kf:viz-squeeze shape). (a) Every sheet cell
+// must crop the same orange element: the scroll to the target has to be
+// instant (behavior:instant + scroll-behavior:auto) with scrollY verified
+// settled, and the region must cover the full cycle (a mid-squeeze-only box
+// is ~1/3 tall, so tall phases get clipped to half-height cells). (b) The
+// sheet cap fills from present entries: missing selectors listed first must
+// not eat the cap.
+test('frame sheets: smooth-scroll scaleY loop crops the same element in every cell, cap fills from present', async () => {
+  const { server, port } = await serve(0);
+  let handle = null;
+  try {
+    try {
+      handle = await openPage(`http://127.0.0.1:${port}/frame-sheets.html`, { kind: 'frames' });
+    } catch (e) {
+      console.log(`SKIP frames test: ${e.message}`);
+      return;
+    }
+    const { cdp } = handle;
+    try { await cdp.send('HeadlessExperimental.enable'); } catch {}
+    const { captureSheets } = await import('../lib/motion/frames-sheets.mjs');
+    const mkEntry = (id, sel) => ({
+      id, trigger: { type: 'loop', period: 2.4 }, duration: 2.4,
+      tracks: [{
+        prop: 'scaleY', unit: null, keys: [[0, 1], [0.5, 0.3], [1, 1]],
+        easing: { type: 'linear' }, segments: [{ from: 0, to: 1, easing: { type: 'linear' } }],
+      }],
+      targets: [{ selector: sel }],
+    });
+    // Missing selectors first: with the cap applied before filtering, a cap
+    // of 1 would slice only the missing entry and produce 0 sheets.
+    const entries = [mkEntry('kf:missing-1', '#no-such-1'), mkEntry('kf:missing-2', '#no-such-2'), mkEntry('kf:squeeze', '#squeeze')];
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'de-sheets-'));
+    const meta = await captureSheets({ cdp, page: handle.page, entries, outDir, sheetCap: 1 });
+    const ids = meta.map((m) => m.id);
+    assert.ok(ids.includes('kf:squeeze'), `cap must fill from present entries, got sheets for: ${ids.join(', ') || '(none)'}`);
+    assert.equal(meta.length, 1, `cap 1 fills with the one present entry, got ${meta.length}`);
+    const m = meta.find((x) => x.id === 'kf:squeeze');
+    const sheetFile = path.join(outDir, m.frames);
+    const img = PNG.sync.read(fs.readFileSync(sheetFile));
+    const K = m.count;
+    const cols = Math.ceil(Math.sqrt(K)), rows = Math.ceil(K / cols);
+    // Cell geometry mirrors tileCrops: 360-wide cells, H from the sheet dims,
+    // 4 px tile padding.
+    const Hc = Math.round(m.dims[1] / rows) - 4;
+    assert.ok(Hc >= 150, `cell height covers the full (unsqueezed) phase, got Hc=${Hc} (mid-squeeze-only box is ~87)`);
+    const px = (x, y) => {
+      const xi = Math.max(0, Math.min(img.width - 1, x)), yi = Math.max(0, Math.min(img.height - 1, y));
+      const i = (yi * img.width + xi) * 4;
+      return [img.data[i], img.data[i + 1], img.data[i + 2]];
+    };
+    const isOrange = ([r, g, b]) => r > 200 && g > 40 && g < 150 && b < 90;
+    const cellCenter = (c, r) => [Math.round(c * (360 + 4) + 4 + 180), Math.round(r * (Hc + 4) + 4 + Hc / 2)];
+    for (let k = 0; k < K; k++) {
+      const c = k % cols, r = Math.floor(k / cols);
+      const [cx, cy] = cellCenter(c, r);
+      // Average a 5x5 patch so scaling/anti-aliasing can't flake the assert.
+      let n = 0; const acc = [0, 0, 0];
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const [R, G, B] = px(cx + dx, cy + dy);
+        acc[0] += R; acc[1] += G; acc[2] += B; n++;
+      }
+      const avg = acc.map((v) => v / n);
+      assert.ok(isOrange(avg), `cell ${k} crops the orange target, got rgb(${avg.map((v) => Math.round(v)).join(',')}) at (${cx},${cy})`);
+    }
+    fs.rmSync(outDir, { recursive: true, force: true });
+  } finally {
+    if (handle) await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });

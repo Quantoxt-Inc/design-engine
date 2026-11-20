@@ -2,6 +2,43 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · F67 builder close-out (F67 fixed, F68 left open)
+
+**F67 · fixed.** `captureSheets` scrolls instant now (`behavior:instant` + Lenis
+`immediate`, `scroll-behavior:auto` forced for the run, `scrollY` verified
+settled, re-checked before every cell): new `fixtures/frame-sheets.html`
+(smooth-scroll page, infinite scaleY loop below the fold) + test in
+`test/frames.test.mjs` prove every cell crops the same orange target. Region
+is the union over all posed phases (a mid-squeeze-only box was ~1/3 tall, so
+tall phases clipped to half-height cells) and the even-rounding overflow in
+`tileCrops` (`276x76` -> `pad=360:99` vs scaled `100`, ffmpeg failed) is fixed
+by ceil-to-even H. Cap applies after the missing/zero-box filter, filling from
+present entries. Live `out-perf3` omniroute (exit 0, ~6.7 min, under the 10 min
+budget): 12/12 sheets, kf:viz-pulse#2 sheeted again, kf:viz-squeeze sheet
+`1092x768` (was `1092x390`), every cell of both sheets verified same-scene
+(squeeze: orange block in all 7 cells, phases 0=6 and 3=4=5 hold consistent;
+pulse#2: same `#faf9f4` ground in all 6 cells). `npm test` 128/128 green.
+F68 (CI slowdown) untouched — needs a GPU-less-runner check, not this phase.
+
+## 2026-11-20 ~17:10 · F60b review (dc17fbd) · verdict: pass on speed; F67 open
+
+omniroute full capture 12.0 → 6.5 min (GPU auto-default, probe + fallback; frames 245 → 126 s, no stage over 3 min).
+npm test 127/127 green (overseer re-ran). Accepted.
+**F67 · medium · open (frame sheets frame the wrong region):**
+- (a) Sheet cells drift. kf:viz-squeeze: cell 0 shows the orange target block, and cells 1–6 show the "agent card /
+  message" rows from a different scroll position. This shows in BOTH the old software sheet (out/) and the new GPU
+  sheet (out-perf2/), so it predates F60b. Likely cause: captureSheets runs `window.scrollTo` once, then measures
+  the box, but the page smooth-scrolls (Lenis / scroll-behavior:smooth), so the scroll is still moving while the
+  cells are shot. New sheet cells are also cut to half height.
+- (b) The cap is applied before the missing/zero-box filter. omniroute keeps 12 by priority, but only 3 posed sheets
+  come out (5 refs lines), and kf:viz-pulse#2 (the F66 replay pick) has no sheet any more. Fill the cap from the
+  next sheetable entries that are present instead.
+- F66 can't be confirmed until (a) is fixed, because the replay compares against a sheet that frames the wrong thing.
+
+**F68 · low · open (CI slowdown):** CI on dc17fbd is green (126 pass, 0 fail), but `npm test` took 1041 s, against
+~7 min before. Likely cause: the GPU probe runs on every launch on a GPU-less runner, then falls back. Cache the probe
+result per process (and/or skip it when DESIGN_ENGINE_GPU=0, setting that in ci.yml). Confirm with the CI timing.
+
 ## 2026-11-20 ~12:20 · F60 review (c79a371) + overseer measurement · verdict: partial; root cause found
 
 c79a371 gave partial gains (motion with bulk hover 74→43 s on dusk, parallel rendered-face lookups, frame sheets

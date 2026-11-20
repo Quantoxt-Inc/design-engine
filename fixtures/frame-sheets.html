@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>frame-sheets drift fixture</title>
+<style>
+  /* F67: smooth scrolling page. captureSheets must scroll instantly
+     (behavior:instant + scroll-behavior:auto) and verify scrollY settled,
+     or cells drift to a different region after cell 0. */
+  html { scroll-behavior: smooth; }
+  html, body { margin: 0; background: #fff; font-family: sans-serif; }
+  body { scroll-behavior: smooth; }
+  .spacer { height: 1400px; display: flex; flex-direction: column; gap: 12px;
+    align-items: center; justify-content: center; color: #888; background: #f2f2f2; }
+  .card { width: 600px; height: 64px; background: #e4e4e4; border-radius: 8px;
+    display: flex; align-items: center; padding: 0 16px; color: #666; font-size: 14px; }
+  .stage { height: 700px; display: flex; align-items: center; justify-content: center; background: #fff; }
+  /* Infinite scaleY loop below the fold (omniroute kf:viz-squeeze shape):
+     full height at t=0, squeezed to 0.3 mid-cycle. A region measured only
+     at mid-cycle is ~1/3 tall, so tall phases get clipped (half-height cells). */
+  #squeeze { width: 200px; height: 120px; background: #ff5c00;
+    animation: squeeze 2.4s linear infinite; transform-origin: 50% 50%; }
+  @keyframes squeeze {
+    0%, 15% { transform: scaleY(1); }
+    55%, 85% { transform: scaleY(0.3); }
+    100% { transform: scaleY(1); }
+  }
+</style></head>
+<body>
+<div class="spacer">scroll past the agent cards
+  <div class="card">agent card / message row 1</div>
+  <div class="card">agent card / message row 2</div>
+  <div class="card">agent card / message row 3</div>
+</div>
+<div class="stage"><div id="squeeze"></div></div>
+<div class="spacer">below the fold</div>
+</body></html>

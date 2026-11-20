@@ -86,13 +86,15 @@ h1{font-size:20px}p{max-width:90ch}.key{font-weight:bold}
 trigger ${a.trigger?.type}, duration ${a.duration} s, iterations ${a.iterations}, direction ${a.direction ?? 'normal'}, delay ${a.delay ?? 0} s.</p>
 <p>Replay frames draw the <span class="key">first captured cell (measured artwork)</span> with the bridge
 <code>play()</code> values (rotate/scale/translate about the cell centre, opacity as alpha) applied at the
-captured sheet's frame times. Last frame sampled at dur−1&nbsp;ms: the sheet clamps t=dur to end-of-iteration
+captured sheet's frame times. When <code>play()</code> returns a colour value (stroke, border-color, color,
+background — interpolated in Oklab like browsers), the replay floods it over the artwork
+(<code>source-atop</code>, so the artwork's alpha mask is kept). Last frame sampled at dur−1&nbsp;ms: the sheet clamps t=dur to end-of-iteration
 while <code>play()</code> there starts the next iteration (or, past a single run, yields {}).</p>
 <p>captured sheet: <code>out/${site}/${sheet.file}</code> (${sheet.count} frames, every ${sheet.every} s)</p>
 <div class="row">${cells}</div>
 <p class="key">owner verdict (same motion?): ________________</p>
 <script type="module">
-import { play } from '/bridge/motion-design/lib/web-motion.js';
+import { play, COLOR_PROPS } from '/bridge/motion-design/lib/web-motion.js';
 const anim = ${animJson};
 const start = ${start};
 const sheetUrl = '/out/${site}/' + '${sheet.file}'.split('/').map(encodeURIComponent).join('/');
@@ -126,6 +128,19 @@ document.querySelectorAll('canvas.rep').forEach((c, k) => {
   g.rotate(((v.rotate ?? 0) * Math.PI) / 180);
   g.scale(v.scaleX ?? 1, v.scaleY ?? 1);
   g.drawImage(img, (k % cols) * 364, Math.floor(k / cols) * pitchY, 360, H, -360 / 2, -H / 2, 360, H);
+  // F66: apply a played colour (rgb()/rgba() only; var() can't resolve on a
+  // raster crop, so it is skipped and stays visible in the legend).
+  const colKey = Object.keys(v).find((kk) => {
+    if (!COLOR_PROPS.has(kk) || typeof v[kk] !== 'string') return false;
+    const c = v[kk].trim();
+    return c.startsWith('rgb(') || c.startsWith('rgba(');
+  });
+  if (colKey) {
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = v[colKey];
+    g.fillRect(-360 / 2, -H / 2, 360, H);
+    g.globalCompositeOperation = 'source-over';
+  }
   g.restore();
   const label = Object.entries(v).map(([kk, vv]) => kk + '=' + (typeof vv === 'number' ? +vv.toFixed(2) : vv)).join(' ') || 'no values {}';
   document.querySelector('span[data-v="' + c.dataset.t + '"]').textContent = label + (tRep !== tSheet ? ' (sampled dur-1ms)' : '');

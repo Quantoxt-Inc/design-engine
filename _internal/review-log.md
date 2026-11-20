@@ -2,6 +2,34 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~07:05 · sample QA round 2 (refresh session) · verdict: big step, 6/10 each (was 2–3)
+
+The composites in out/qa/cmp-<site>-2.png now match the live structure, copy, order and type on all three. What's
+left splits into one engine gap and some sample polish.
+
+**F61 · high · engine · assets get "observed but not saved".** This is what keeps the samples from fidelity:
+- Google favicons (treg's catalog and toolkit cards are letter placeholders);
+- dusk's inline cat and pixel icons in the H1 and the statement;
+- omniroute's doodle snake and arch illustrations (its signature visual);
+- omniroute's Switzer font files (DESIGN.md names them, but the samples render a fallback).
+
+Find out why each kind isn't saved: CSS background images, inline <img> in text, cross-origin redirects
+(google s2 → gstatic), CDN fonts (fontshare). Save every image, SVG and font the page actually rendered, from
+network bodies (Network.getResponseBody), keeping the source URL. Licence notes stay "reference only".
+Fixture: a cross-origin redirect image, a CSS background-image illustration, and a font from a second origin.
+
+**F62 · medium · samples.**
+- omniroute: CTAs use 4 px corners, but the live buttons are pills (`rounded.pill` 9999px is measured). The
+  deployment cards' dark visuals are text ("Your tools → Your gateway"), where live is a diagram. Rebuild it from
+  the saved assets, or as a labelled placeholder. Add the icon chips and 01/02 numbers. The step cards sit inside
+  one container with the stats strip.
+- treg: the sculpture sprite sits in a bordered box and is about 70% of the live size. Remove the frame, match the
+  size, and blend its edge into the wash. The faded "coming soon" catalog row renders as a marquee ticker; live it's
+  a faded card row.
+- dusk: vertical rhythm is compressed (the hero ends ~40% higher than live), so use the measured section spacing.
+  The "work with many bots" cards show giant pixel art; live shows small UI mocks (the "nova's computer · live" chip,
+  the routine bubble). The app-frame needs the green pixel meadow at its bottom and the sprites peeking over it.
+
 ## 2026-11-20 ~06:30 · overseer visual QA, round 2 (after c9266d3 + 8654261) · verdict: mostly fixed
 
 Re-shot every treg view at 1440. Fixed and visually confirmed:

@@ -9,6 +9,7 @@
 <main>
   <canvas id="p" width="600" height="400"></canvas>
   <canvas id="gl" width="320" height="240"></canvas>
+  <canvas id="gl2" width="200" height="150"></canvas>
 </main>
 <script>
   // Seeded 2D particles: 300 static points from mulberry32(7); each frame
@@ -104,6 +105,46 @@
       gl.uniform1f(locT, (performance.now() - t0) / 1000);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       requestAnimationFrame(tick);
+    })();
+  }
+</script>
+<script>
+  // F56: a second WebGL canvas drawing a DIFFERENT count per frame (5
+  // triangles vs gl's 1). Same shader sources (programs dedupe by hash),
+  // so the per-canvas attribution — not the program list — distinguishes
+  // them: k(gl) must report ~1/5 of k(gl2)'s drawArrays.
+  var glc2 = document.getElementById('gl2');
+  var gl2 = glc2.getContext('webgl');
+  if (gl2) {
+    var VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}';
+    var FRAG = 'precision mediump float;uniform float uTime;uniform vec2 uRes;'
+      + 'void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 c=0.5+0.5*cos(uTime+uv.xyx*4.0+vec3(0.0,2.0,4.0));'
+      + 'gl_FragColor=vec4(c,1.0);}';
+    var compile2 = function (type, src) {
+      var s = gl2.createShader(type);
+      gl2.shaderSource(s, src);
+      gl2.compileShader(s);
+      return s;
+    };
+    var progB = gl2.createProgram();
+    gl2.attachShader(progB, compile2(gl2.VERTEX_SHADER, VERT));
+    gl2.attachShader(progB, compile2(gl2.FRAGMENT_SHADER, FRAG));
+    gl2.linkProgram(progB);
+    gl2.useProgram(progB);
+    var bufB = gl2.createBuffer();
+    gl2.bindBuffer(gl2.ARRAY_BUFFER, bufB);
+    gl2.bufferData(gl2.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl2.STATIC_DRAW);
+    var locPB = gl2.getAttribLocation(progB, 'p');
+    gl2.enableVertexAttribArray(locPB);
+    gl2.vertexAttribPointer(locPB, 2, gl2.FLOAT, false, 0, 0);
+    var locTB = gl2.getUniformLocation(progB, 'uTime');
+    var locRB = gl2.getUniformLocation(progB, 'uRes');
+    gl2.uniform2f(locRB, 200, 150);
+    var t1 = performance.now();
+    (function tick2() {
+      gl2.uniform1f(locTB, (performance.now() - t1) / 1000);
+      for (var k = 0; k < 5; k++) gl2.drawArrays(gl2.TRIANGLES, 0, 3);
+      requestAnimationFrame(tick2);
     })();
   }
 </script>

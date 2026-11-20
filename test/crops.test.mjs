@@ -11,7 +11,8 @@ import path from 'node:path';
 import { openPage } from '../lib/browser.mjs';
 import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { extractComponents } from '../lib/tokens/components.mjs';
-import { snapshotAndStitch, cropAligned } from '../lib/tokens/align.mjs';
+import { snapshotAndStitch, cropAligned, isBlankPng } from '../lib/tokens/align.mjs';
+import { boxState } from '../lib/tokens/components.mjs';
 import { PNG } from 'pngjs';
 import { serve } from './helpers/server.mjs';
 
@@ -132,3 +133,88 @@ test('crops below two viewports match the element after a layout shift (F28)', a
     await new Promise((r) => server.close(r));
   }
 }, { timeout: 180000 });
+
+// ---- F58: transient/hidden boxes skip crops; blank regions drop ----
+
+const baseStyles = () => ({
+  display: 'block', visibility: 'visible', opacity: '1',
+  'background-color': 'rgba(0, 0, 0, 0)', color: 'rgb(20, 20, 20)',
+  'font-family': 'Arial', 'font-size': '16px', 'font-weight': '400',
+  'border-top-width': '0px', 'border-top-style': 'none',
+  'border-top-left-radius': '0px',
+  'padding-top': '0px', 'padding-right': '0px',
+  'padding-bottom': '0px', 'padding-left': '0px',
+  transform: 'none', 'animation-name': 'none', 'animation-iteration-count': '1',
+});
+
+let nodeSeq = 1000;
+function mkRow(over = {}) {
+  const n = nodeSeq++;
+  return {
+    tag: 'a', attrs: {}, styles: baseStyles(),
+    bounds: [10, 10, 120, 24], text: 'item', nodeIndex: n,
+    parentRow: null, backendNodeId: n,
+    ...over,
+    styles: { ...baseStyles(), ...(over.styles || {}) },
+  };
+}
+
+test('F58: boxState flags hidden ancestors and infinite transform animations', () => {
+  assert.equal(boxState(mkRow()), null, 'plain row is stable');
+  const hiddenParent = mkRow({ styles: { opacity: '0' } });
+  const child = mkRow({ parentRow: hiddenParent });
+  assert.equal(boxState(child), 'hidden-at-capture', 'opacity:0 ancestor hides the box');
+  const mover = mkRow({
+    styles: {
+      transform: 'matrix(1, 0, 0, 1, 60, 0)',
+      'animation-name': 'ticker', 'animation-iteration-count': 'infinite',
+    },
+  });
+  assert.equal(boxState(mover), 'transform-animated', 'running marquee transform is transient');
+  const settled = mkRow({ styles: { transform: 'matrix(1, 0, 0, 1, 60, 0)' } });
+  assert.equal(boxState(settled), null, 'static translate without animation is stable');
+});
+
+test('F58: extractComponents prefers a stable rep and skips crops for fully transient clusters', () => {
+  const hiddenParent = mkRow({ tag: 'div', text: '', styles: { opacity: '0' } });
+  const hid1 = mkRow({ parentRow: hiddenParent });
+  const hid2 = mkRow({ parentRow: hiddenParent, bounds: [10, 40, 120, 24] });
+  const { components } = extractComponents([hiddenParent, hid1, hid2], {});
+  assert.equal(components.length, 1);
+  assert.equal(components[0].cropSkip, 'hidden-at-capture');
+  assert.ok(components[0].bbox, 'transient cluster keeps its inventory entry');
+
+  // One stable member rescues the cluster: rep comes from it, no skip.
+  const ok = mkRow({ bounds: [10, 70, 120, 24] });
+  const mixed = extractComponents([hiddenParent, hid1, hid2, ok], {});
+  assert.equal(mixed.components.length, 1);
+  assert.ok(!mixed.components[0].cropSkip, 'stable member becomes the rep');
+});
+
+test('F58: isBlankPng + dropBlank drop uniform regions, keep real content', () => {
+  const solid = new PNG({ width: 248, height: 18 });
+  solid.data.fill(248);
+  assert.ok(isBlankPng(solid), 'uniform grey bar (treg cmp-6) is blank');
+  const varied = new PNG({ width: 112, height: 326 });
+  for (let i = 0; i < varied.data.length; i++) varied.data[i] = (i * 7919) % 251;
+  assert.ok(!isBlankPng(varied), 'varied region (treg cmp-48) is kept');
+  const stitch = new PNG({ width: 300, height: 400 });
+  for (let i = 0; i < stitch.data.length; i += 4) {
+    stitch.data[i] = 248; stitch.data[i + 1] = 248; stitch.data[i + 2] = 248; stitch.data[i + 3] = 255;
+  }
+  // Paint text-like variation into one region only: dark cores with a
+  // multi-shade antialiased fringe, like real screenshot glyphs.
+  const shades = [20, 60, 100, 140, 180, 210];
+  for (let y = 200; y < 220; y++) for (let x = 10; x < 130; x++) {
+    const i = (y * 300 + x) * 4;
+    const edge = Math.min(x - 10, 129 - x, y - 200, 219 - y);
+    const v = shades[Math.max(0, Math.min(shades.length - 1, edge))];
+    stitch.data[i] = v; stitch.data[i + 1] = v; stitch.data[i + 2] = v; stitch.data[i + 3] = 255;
+  }
+  const { crops, blank } = cropAligned(stitch, [
+    { id: 'empty', bbox: [10, 10, 248, 18] },
+    { id: 'content', bbox: [10, 190, 120, 40] },
+  ], { dropBlank: true });
+  assert.deepEqual(blank, ['empty']);
+  assert.deepEqual(crops.map((c) => c.id), ['content']);
+});

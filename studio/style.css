@@ -366,6 +366,10 @@ details .cards { padding: 0 18px 18px; }
 .iconcell { border: 1px solid var(--hairline); border-radius: var(--radius); padding: 10px 6px 8px; text-align: center; background: var(--ground); }
 /* F50: checker ground so white SVGs read on either ground. */
 .iconcell img { width: 28px; height: 28px; background: repeating-conic-gradient(var(--hairline-strong) 0% 25%, var(--plate) 0% 50%) 0 0 / 14px 14px; border: 1px solid var(--hairline); }
+/* F59: logos, illustrations and decorations scale to fit the tile by their
+   viewBox (height:auto preserves the aspect ratio); icons stay 28 px. */
+.iconcell.wide { grid-column: span 2; }
+.iconcell.wide img { width: 100%; height: auto; max-height: 160px; object-fit: contain; background: repeating-conic-gradient(var(--hairline-strong) 0% 25%, var(--plate) 0% 50%) 0 0 / 14px 14px; border: 1px solid var(--hairline); }
 .iconcell span { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imgrow { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
 .imgrow:last-child { border-bottom: none; }

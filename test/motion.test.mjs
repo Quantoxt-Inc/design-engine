@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { openPage } from '../lib/browser.mjs';
 import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { snapshotAndStitch } from '../lib/tokens/align.mjs';
-import { inventoryFromEvents } from '../lib/motion/anim.mjs';
-import { baselineTrigger, LOAD_WINDOW_S } from '../lib/motion/index.mjs';
+import { inventoryFromEvents, roundSec } from '../lib/motion/anim.mjs';
+import { baselineTrigger, LOAD_WINDOW_S, applyLateInfinite } from '../lib/motion/index.mjs';
 import { collectStyleSheets } from '../lib/tokens/sheets.mjs';
 import { extractTokens } from '../lib/tokens/index.mjs';
 import { extractStates } from '../lib/tokens/states.mjs';
@@ -232,6 +232,40 @@ test('F46: baselineTrigger marks late starters unknown, keeps load and loop', ()
     { type: 'loop' },
   );
   assert.ok(LOAD_WINDOW_S <= 10, `window stays tight, got ${LOAD_WINDOW_S}`);
+});
+
+test('F57: infinite iterations are a loop even when the trigger resolved unknown (gateway-flow)', () => {
+  // treg's kf:gateway-flow: infinite CSS animation, first start past the
+  // load window (Infinity never survives CDP serialization, so iterations
+  // resolve late via getTiming) — it read "unclassified @40.3s".
+  const entries = [
+    { name: 'gateway-flow', iterations: 'infinite', duration: 3.5, trigger: { type: 'unknown', at: 40.3 } },
+    { name: 'blink', iterations: 'infinite', duration: 1.15, trigger: { type: 'load', at: 0 } },
+    { name: 'once', iterations: 1, duration: 0.5, trigger: { type: 'unknown', at: 40.3 } },
+  ];
+  applyLateInfinite(entries);
+  assert.deepEqual(entries[0].trigger, { type: 'loop', period: 3.5 });
+  assert.deepEqual(entries[1].trigger, { type: 'loop', period: 1.15 });
+  assert.deepEqual(entries[2].trigger, { type: 'unknown', at: 40.3 }, 'finite stays unknown');
+});
+
+test('F57: durations round to millisecond precision (no 0.6729618882509409s)', () => {
+  assert.equal(roundSec(0.6729618882509409), 0.673);
+  assert.equal(roundSec(3.5), 3.5);
+  assert.equal(roundSec(null), null);
+  const t0 = 1000000;
+  assert.deepEqual(
+    baselineTrigger({ firstStarted: t0 + 672, loadAt: t0, iterations: 1 }),
+    { type: 'load', at: 0.7 },
+  );
+});
+
+test('F57: load offsets never go negative (load @-0.2s clamps to 0)', () => {
+  const t0 = 1000000;
+  assert.deepEqual(
+    baselineTrigger({ firstStarted: t0 - 200, loadAt: t0, iterations: 1 }),
+    { type: 'load', at: 0 },
+  );
 });
 
 // ---- F33: mouse events use viewport coordinates, hit-tested ----

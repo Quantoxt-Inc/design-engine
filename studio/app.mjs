@@ -576,12 +576,19 @@ async function viewGraphics(site, nav) {
   app.innerHTML = `<h1>${esc(site)} · graphics</h1>${nav}
     <p class="lede">${(gfx.svg || []).length} SVGs · ${(gfx.images || []).length} images · ${(gfx.gradients || []).length} gradients · ${(gfx.textures || []).length} textures · ${(gfx.fonts || []).length} fonts. Files are internal reference, never shipped.</p>
     <figure class="plate"><div class="plate-body">
-      <h3 style="margin-top:0">Icon set: ${esc(iconSet.set_guess || 'unknown')}${iconSet.score != null ? ` <span class="mono muted">score ${iconSet.score}</span>` : ''}${iconSet.runnerup ? ` <span class="mono muted">runner-up ${esc(iconSet.runnerup)}</span>` : ''}</h3>
-      <p class="mono muted" style="font-size:11.5px">${iconSet.matched ?? 0} of ${iconSet.of ?? 0} icons matched${(() => { const ex = byKind('icon').filter((s) => s.set_score === 1 && s.set_name).length; return iconSet.set_guess === 'unknown' ? '.' : ex === (iconSet.matched ?? 0) ? ' by exact path geometry.' : ` (${ex} by exact path geometry, rest by feature similarity).`; })()}</p>
+      <h3 style="margin-top:0">${(() => {
+        // F59: a null set guess with a count below threshold is not
+        // "unknown · score 0" — say what it means.
+        if (iconSet.set_guess && iconSet.set_guess !== 'unknown') {
+          return `Icon set: ${esc(iconSet.set_guess)}${iconSet.score != null ? ` <span class="mono muted">score ${iconSet.score}</span>` : ''}${iconSet.runnerup ? ` <span class="mono muted">runner-up ${esc(iconSet.runnerup)}</span>` : ''}`;
+        }
+        return `Icon set: <span class="mono muted">not enough icons to name a set (${iconSet.matched ?? 0} found, 3 needed)</span>`;
+      })()}</h3>
+      <p class="mono muted" style="font-size:11.5px">${iconSet.matched ?? 0} of ${iconSet.of ?? 0} icons matched${(() => { const ex = byKind('icon').filter((s) => s.set_score === 1 && s.set_name).length; if (!iconSet.set_guess || iconSet.set_guess === 'unknown') return '.'; return ex === (iconSet.matched ?? 0) ? ' by exact path geometry.' : ` (${ex} by exact path geometry, rest by feature similarity).`; })()}</p>
       ${['icon', 'logo', 'illustration', 'decoration'].map((k) => byKind(k).length ? `
         <h4 class="mono muted" style="margin:14px 0 6px">${k}s ×${byKind(k).reduce((a, s) => a + s.count, 0)}</h4>
         <div class="icongrid">${byKind(k).map((s) => `
-          <div class="iconcell" title="${esc(s.set_name || s.id)} · ×${s.count} · ${esc(s.where || '')}${s.set_guess && s.set_guess !== 'unknown' ? ` · ${esc(s.set_guess)} ${s.set_score}` : ''}">
+          <div class="iconcell${k === 'icon' ? '' : ' wide'}" title="${esc(s.set_name || s.id)} · ×${s.count} · ${esc(s.where || '')}${s.set_guess && s.set_guess !== 'unknown' ? ` · ${esc(s.set_guess)} ${s.set_score}` : ''}">
             ${s.file ? `<img loading="lazy" data-opt src="${file(s.file)}" alt="">` : '<span class="muted">no file</span>'}
             <span>${esc(s.set_name || s.id)} ×${s.count}</span>
           </div>`).join('')}
@@ -639,6 +646,8 @@ async function viewCanvas(site, nav) {
   const canvases = gfx.canvas || [], webgl = gfx.webgl || [];
   const lottie = gfx.lottie || [], rive = gfx.rive || [];
   // F45: GPU draw counts ride several shapes; show whichever is present.
+  // F56: program-level totals are page-wide (one counter for the page);
+  // canvas entries carry drawScope ('canvas' own vs 'page' fallback).
   const drawsText = (o) => {
     if (!o) return '';
     if (typeof o.draws === 'string') return o.draws;
@@ -647,7 +656,21 @@ async function viewCanvas(site, nav) {
     const a = num(d.drawArrays ?? d.arrays) ?? num(o.drawArrays);
     const e = num(d.drawElements ?? d.elements) ?? num(o.drawElements);
     if (a == null && e == null) return '';
-    return `drawArrays ${a ?? '\u2014'} \u00b7 drawElements ${e ?? '\u2014'}`;
+    const scope = o.drawScope === 'canvas' ? '' : ' page-wide';
+    return `drawArrays ${a ?? '\u2014'} \u00b7 drawElements ${e ?? '\u2014'}${scope}`;
+  };
+  // F56: per-frame draw counts for a WebGL canvas. Own rec counts divide by
+  // draw frames; old page-wide fallbacks print as totals with their scope.
+  const drawsPerFrame = (c) => {
+    const d = c.draws || {};
+    const has = (d.drawArrays || 0) + (d.drawElements || 0) > 0;
+    if (!has) return Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—';
+    if (c.drawScope === 'canvas' && (c.frames || 0) > 0) {
+      const a = (d.drawArrays || 0) / c.frames, e = (d.drawElements || 0) / c.frames;
+      const f = (v) => String(Math.round(v * 10) / 10);
+      return `drawArrays ${f(a)} · drawElements ${f(e)} / frame`;
+    }
+    return drawsText(c);
   };
   const hist = (bins) => {
     const b = bins || [];
@@ -656,18 +679,26 @@ async function viewCanvas(site, nav) {
   };
   app.innerHTML = `<h1>${esc(site)} · canvas</h1>${nav}
     <p class="lede">${canvases.length} canvas${canvases.length === 1 ? '' : 'es'} · ${webgl.length} WebGL program${webgl.length === 1 ? '' : 's'}${gfx.three ? ' · THREE scene summarized' : ''} · ${lottie.length} Lottie · ${rive.length} Rive. Canvas motion is drawn by code: summaries + frame sheets, never a replayable timeline.</p>
-    ${canvases.length ? canvases.map((c) => `
+    ${canvases.length ? canvases.map((c) => {
+      const isGL = /webgl/i.test(c.kind || '');
+      const hasDraws = ((c.draws?.drawArrays || 0) + (c.draws?.drawElements || 0)) > 0;
+      // F56: a WebGL canvas with draws never reads "0 draw frames" — its
+      // own per-frame counts (or labelled page-wide totals) are the title.
+      // 2D-only rows (composite ops, line lengths) hide for WebGL.
+      const frameNote = (isGL && hasDraws)
+        ? `${((c.draws.drawArrays || 0) + (c.draws.drawElements || 0)).toLocaleString('en-US')} draws${c.drawScope === 'canvas' ? ` · ${(c.frames || 0).toLocaleString('en-US')} draw frames` : ' page-wide'}`
+        : `${c.frames || 0} draw frames`;
+      return `
     <figure class="plate"><div class="plate-body">
-      <h3 style="margin-top:0">canvas ${esc(c.id)} <span class="mono muted">· ${c.size.join('×')} px · ${esc(c.kind || '2d')} · ${c.frames || 0} draw frames</span></h3>
+      <h3 style="margin-top:0">canvas ${esc(c.id)} <span class="mono muted">· ${c.size.join('×')} px · ${esc(c.kind || '2d')} · ${frameNote}</span></h3>
       <p class="mono" style="font-size:12px">${esc(c.summary || '')}</p>
-      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" data-opt class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>` : '<p class="mono muted">no frame sheet</p>'}
+      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" data-opt class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>${c.transparent ? '<p class="mono muted" style="font-size:11px">region behind a transparent canvas</p>' : ''}` : '<p class="mono muted">no frame sheet</p>'}
       <table class="meta">
-        <tr><th>draw calls / frame</th><td class="mono">${Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</td></tr>
-        <tr><th>composite ops</th><td class="mono">${Object.entries(c.compOps || {}).map(([k, v]) => `${k} ×${v}`).join(' · ') || (c.frames ? 'source-over only' : 'no draws observed')}</td></tr>
-        ${drawsText(c) ? `<tr><th>gpu draws</th><td class="mono">${drawsText(c)}</td></tr>` : ``}
-        <tr><th>line lengths</th><td class="mono">${c.lineDist?.n ? `n=${c.lineDist.n} mean=${c.lineDist.mean}px ${hist(c.lineDist.bins)}` : 'no lines drawn'}</td></tr>
+        <tr><th>draw calls / frame</th><td class="mono">${isGL && hasDraws ? esc(drawsPerFrame(c)) : (Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—')}</td></tr>
+        ${(!isGL) ? `<tr><th>composite ops</th><td class="mono">${Object.entries(c.compOps || {}).map(([k, v]) => `${k} ×${v}`).join(' · ') || (c.frames ? 'source-over only' : 'no draws observed')}</td></tr>` : ``}
+        ${(!isGL) ? `<tr><th>line lengths</th><td class="mono">${c.lineDist?.n ? `n=${c.lineDist.n} mean=${c.lineDist.mean}px ${hist(c.lineDist.bins)}` : 'no lines drawn'}</td></tr>` : ``}
       </table>
-    </div>${fig(`${site} · ${c.id}`, 'measured summary + region frame sheet')}</figure>`).join('') : '<p class="muted">No canvases on this page.</p>'}
+    </div>${fig(`${site} · ${c.id}`, 'measured summary + region frame sheet')}</figure>`; }).join('') : '<p class="muted">No canvases on this page.</p>'}
     ${webgl.length ? webgl.map((w) => {
       // F45: .vert + .frag shown together; deduped programs carry count/ids.
       const vert = (w.shaders || []).find((s) => s.endsWith('.vert'));
@@ -800,6 +831,9 @@ async function viewMotion(site, nav) {
   }
   const anims = mo.animations || [];
   const groups = new Map();
+  // F57: old captures carry unrounded durations (0.6729618882509409s);
+  // the engine rounds new data, the view rounds what it prints.
+  const fmtD = (v) => (typeof v === 'number' && isFinite(v) ? String(Math.round(v * 1000) / 1000) : v);
   for (const a of anims) {
     const t = a.trigger?.type || 'unknown';
     if (!groups.has(t)) groups.set(t, []);
@@ -807,8 +841,8 @@ async function viewMotion(site, nav) {
   }
   const trigLine = (a) => {
     const t = a.trigger || {};
-    if (t.type === 'load') return `load @${t.at ?? 0}s`;
-    if (t.type === 'loop') return `loop · period ${t.period ?? a.duration ?? '?'}s`;
+    if (t.type === 'load') return `load @${Math.max(0, t.at ?? 0)}s`;
+    if (t.type === 'loop') return `loop · period ${fmtD(t.period ?? a.duration) ?? '?'}s`;
     if (t.type === 'hover' || t.type === 'focus') return `${t.type} · ${esc(t.via || 'forced')}`;
     if (t.type === 'scroll-enter') return `scroll-enter @${t.at}px`;
     if (t.type === 'scroll-linked') {
@@ -832,7 +866,7 @@ async function viewMotion(site, nav) {
   const stagLine = (a) => {
     const s = a.stagger;
     if (!s) return '';
-    const bits = [`stagger each ${s.each}s`, `×${s.count ?? '?'}`];
+    const bits = [`stagger each ${fmtD(s.each)}s`, `×${s.count ?? '?'}`];
     if (s.order) bits.push(s.order);
     if (s.from) bits.push(`from ${s.from}`);
     if (s.verified) bits.push(`verified ${s.verified}`);
@@ -850,7 +884,7 @@ async function viewMotion(site, nav) {
     const d = effDur(a), dl = a.delay || 0;
     if (!d) return '<span class="mono muted">—</span>';
     const l = (dl / maxT * 100).toFixed(1), w = Math.max(2, d / maxT * 100).toFixed(1);
-    return `<span class="tlbar" title="delay ${dl}s · duration ${d}s${a.sampledMs ? ` · fitted window of ${a.duration}s loop` : ''}"><i style="left:${l}%;width:${w}%"></i></span>`;
+    return `<span class="tlbar" title="delay ${fmtD(dl)}s · duration ${fmtD(d)}s${a.sampledMs ? ` · fitted window of ${fmtD(a.duration)}s loop` : ''}"><i style="left:${l}%;width:${w}%"></i></span>`;
   };
   const easeSvg = (decl, e) => {
     const curve = (p) => {
@@ -911,7 +945,7 @@ async function viewMotion(site, nav) {
         // Essence line for the collapsed details: the classification at a glance.
         const essence = [
           a.stagger ? `stagger ×${a.stagger.count ?? '?'}` : '',
-          a.repeat ? `repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` every ${a.repeat.period}s` : ''}` : '',
+          a.repeat ? `repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` every ${fmtD(a.repeat.period)}s` : ''}` : '',
           (a.tracks || []).length ? `tracks (${a.tracks.length})` : 'no tracks',
           a.trigger?.type === 'scroll-enter' ? `thr ${a.trigger.threshold ?? '?'}${a.trigger.confirmed === false ? ' unconfirmed' : ''}` : '',
           a.scrollMap ? 'scroll map' : '',
@@ -921,11 +955,11 @@ async function viewMotion(site, nav) {
         return `
       <div class="mrow">
         <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${esc(selLine(a))}${new Set((a.targets || []).map((t) => t.selector)).size > 1 && a.count > 1 ? ` · ×${a.count} total` : ``}</span></p>
-        <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${a.delay ?? 0}s · dur ${a.duration ?? '—'}s</span>${bar(a)}</div>
+        <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${fmtD(a.delay ?? 0)}s · dur ${fmtD(a.duration) ?? '—'}s</span>${bar(a)}</div>
         <details><summary class="mono muted">${esc(essence)}</summary>
         ${a.source === 'gsap' ? `<div class="mono muted" style="font-size:10.5px">gsap ease ${esc(a.easing?.gsap || a.easing?.type || '?')} · dur ${a.duration ?? '?'}s · delay ${a.delay ?? 0}s${a.trigger?.scrollTrigger ? ` · ScrollTrigger ${a.trigger.scrollTrigger.start ?? '?'}→${a.trigger.scrollTrigger.end ?? '?'}` : ''}</div>` : ''}
         ${a.stagger ? `<div class="mono muted" style="font-size:10.5px">${stagLine(a)}</div>` : ``}
-        ${a.repeat ? `<div class="mono muted" style="font-size:10.5px">repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` · every ${a.repeat.period}s` : ''}</div>` : ``}
+        ${a.repeat ? `<div class="mono muted" style="font-size:10.5px">repeat ×${a.repeat.count ?? '?'}${a.repeat.period != null ? ` · every ${fmtD(a.repeat.period)}s` : ''}</div>` : ``}
         ${a.scrollMap ? `<div class="mono muted" style="font-size:10.5px">scroll map · ${a.scrollMap.length} pts · range ${(a.scrollRange || []).join('–')}${a.timing === 'beginframe' ? ' · fitted' : ''}</div>${scrollSpark(a.scrollMap)}` : ''}
         ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : `<p class="mono muted" style="font-size:11px">${noTracks(a)}</p>`}
         </details>
@@ -1020,9 +1054,9 @@ async function viewMotion(site, nav) {
     const e = t0?.easing, d = t0?.declared;
     const fit = e?.type === 'cubic-bezier' && Array.isArray(e.p) ? `cubic-bezier(${e.p.join(', ')})` : (e?.type || '?');
     const dec = d?.type === 'cubic-bezier' && Array.isArray(d.p) ? `cubic-bezier(${d.p.join(', ')})` : (d?.type || '—');
-    const dur = effDur(a);
-    const durNote = a.sampledMs ? `${dur}s fitted window of ${a.duration}s loop` : `${a.duration ?? '—'}s`;
-    meta.textContent = `${a.id} · delay ${a.delay || 0}s · duration ${durNote} · iterations ${a.iterations ?? 1} · fitted ${fit} (err ${e?.err ?? '?'}) vs declared ${dec} · timing ${a.timing || 'declared-only'}${a.frames ? ` · sheet ${a.frames}` : ''}`;
+    const dur = fmtD(effDur(a));
+    const durNote = a.sampledMs ? `${dur}s fitted window of ${fmtD(a.duration)}s loop` : `${fmtD(a.duration) ?? '—'}s`;
+    meta.textContent = `${a.id} · delay ${fmtD(a.delay || 0)}s · duration ${durNote} · iterations ${a.iterations ?? 1} · fitted ${fit} (err ${e?.err ?? '?'}) vs declared ${dec} · timing ${a.timing || 'declared-only'}${a.frames ? ` · sheet ${a.frames}` : ''}`;
   };
   const stop = () => { try { player && player.cancel(); } catch {} player = null; playBtn.textContent = 'play'; };
   playBtn.addEventListener('click', () => {

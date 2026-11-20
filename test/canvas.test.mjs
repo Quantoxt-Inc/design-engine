@@ -41,9 +41,10 @@ async function canvasFixture() {
 test('canvas.html matches hand-written canvas.expected.json (subset)', async () => {
   const { handle, close: done, dom, snap, pageUrl } = await canvasFixture();
   try {
-    assert.equal(dom.canvas.length, 2, 'two canvases collected');
+    assert.equal(dom.canvas.length, 3, 'three canvases collected');
     assert.deepEqual([dom.canvas[0].w, dom.canvas[0].h], [600, 400]);
     assert.deepEqual([dom.canvas[1].w, dom.canvas[1].h], [320, 240]);
+    assert.deepEqual([dom.canvas[2].w, dom.canvas[2].h], [200, 150]);
 
     const { graphics, files } = extractGraphics({
       site: 'canvas', dom, bodies: handle.state.assetBodies || [],
@@ -92,6 +93,20 @@ test('canvas.html matches hand-written canvas.expected.json (subset)', async () 
     const glCanvas = graphics.canvas.find((c) => c.size[0] === 320);
     assert.ok(glCanvas, 'webgl canvas entry present');
     assert.ok((glCanvas.draws?.drawArrays || 0) > 0, `canvas entry carries drawArrays, got ${JSON.stringify(glCanvas.draws)}`);
+    // F56: two WebGL canvases with different draw counts attribute per
+    // canvas (1 vs 5 drawArrays/frame) — never repeated page-wide.
+    const gl2Canvas = graphics.canvas.find((c) => c.size[0] === 200);
+    assert.ok(gl2Canvas, 'second webgl canvas entry present');
+    assert.equal(gl2Canvas.drawScope, 'canvas', 'own counts, not the page-wide fallback');
+    assert.equal(glCanvas.drawScope, 'canvas');
+    assert.ok(!/page-wide/.test(glCanvas.summary || ''), `no page-wide label: ${glCanvas.summary}`);
+    assert.ok(glCanvas.frames > 0 && gl2Canvas.frames > 0, `both canvases report draw frames, got ${glCanvas.frames}/${gl2Canvas.frames}`);
+    const a1 = glCanvas.draws.drawArrays, a2 = gl2Canvas.draws.drawArrays;
+    assert.ok(a1 > 10 && a2 > 10, `both counted draws, got ${a1}/${a2}`);
+    const ratio = a2 / a1;
+    assert.ok(ratio > 3.5 && ratio < 6.5, `5x draws on gl2, got ratio ${ratio.toFixed(2)} (${a1} vs ${a2})`);
+    close(glCanvas.byType.drawArrays, 1, 0.5, 'gl draws/frame');
+    close(gl2Canvas.byType.drawArrays, 5, 0.5, 'gl2 draws/frame');
 
     // Lottie structure-checked, rive saved by extension.
     assert.equal(graphics.lottie.length, exp.lottie.count);
@@ -120,7 +135,7 @@ test('canvas frame sheets: refs format, 6-24 frames, 360 px wide', async () => {
       entries: graphics.canvas.map((c) => ({ id: c.id, idx: c.idx, bbox: c.bbox })),
       outDir,
     });
-    assert.equal(sheets.length, 2, `sheets made: ${sheets.map((s) => s.id).join(',')}`);
+    assert.equal(sheets.length, 3, `sheets made: ${sheets.map((s) => s.id).join(',')}`);
     for (const s of sheets) {
       assert.ok(s.count >= 6 && s.count <= 24, `${s.id} count ${s.count}`);
       assert.ok(fs.existsSync(path.join(outDir, s.frames)), `${s.id} sheet file`);

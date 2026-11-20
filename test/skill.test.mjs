@@ -30,18 +30,26 @@ const BASH = (() => {
   return p;
 })();
 
-function branch() {
-  const r = spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(r.status, 0, 'repo must be on a branch for the file:// clone test');
-  return r.stdout.trim();
+// A throwaway clone with its own branch, so the test works on a detached
+// HEAD (CI checks out a commit, not a branch) and never touches this repo.
+function sourceRepo(tmp) {
+  const src = path.join(tmp, 'src');
+  const git = (args, cwd) => {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+  };
+  git(['clone', '--quiet', '--no-hardlinks', ROOT, src], tmp);
+  git(['checkout', '--quiet', '-b', 'de-skill-test'], src);
+  return { repo: `file://${src}`, tag: 'de-skill-test' };
 }
 
 test('ensure-engine installs from a file:// repo and is idempotent', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'de-skill-'));
+  const src = sourceRepo(home);
   const env = {
     DESIGN_ENGINE_HOME: path.join(home, 'home'),
-    DESIGN_ENGINE_REPO: `file://${ROOT}`,
-    DESIGN_ENGINE_TAG: branch(),
+    DESIGN_ENGINE_REPO: src.repo,
+    DESIGN_ENGINE_TAG: src.tag,
     DESIGN_ENGINE_SKIP_INSTALL: '1',
   };
   const first = run(env);

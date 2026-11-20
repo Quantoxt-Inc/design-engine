@@ -2,7 +2,7 @@
 
 Internal tool. Opens a website in real Chromium, measures its design (tokens, motion, graphics) and outputs a
 `DESIGN.md` in the getdesign.md / Google DESIGN.md format, plus the raw measurements and evidence.
-Motion comes out as timelines the motion studio (`../MOTION DESIGN`) can replay.
+Motion comes out as timelines a motion studio can replay. The project is standalone: outside formats it follows are copied into `reference/`.
 
 **Status:** phase 0 built. `capture` opens a URL in real Chromium, settles, scrolls, writes a stitched
 full-page screenshot plus a stub report. Token/motion/graphics extractors land in later phases.

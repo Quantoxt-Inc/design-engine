@@ -32,7 +32,7 @@ First it's an engine (CLI). Later it becomes a skill that installs the engine on
 ("this blue is the primary action colour") and writes the description. It never invents a value.
 A validator enforces this (`05-output-and-skill.md`).
 
-Why: the motion studio's own research (`~/Documents/PROJECTS/MOTION DESIGN/reports/Motion design with Claude.md`)
+Why: the motion studio's own research (copy: `reference/motion-design/reports/Motion design with Claude.md`)
 found vision models read appearance well but motion badly (temporal similarity ≤ 0.31 at any frame rate).
 So motion is measured from the browser's animation data, never guessed from screenshots.
 
@@ -51,9 +51,10 @@ So motion is measured from the browser's animation data, never guessed from scre
 
 ## Related projects (read, don't edit from here)
 
-- **Motion studio**: `~/Documents/PROJECTS/MOTION DESIGN`. Replay target. Its `AGENTS.md` (render contract, Design references),
-  `lib/motion.js` (springs), `lib/recipes.js`, `studio/refs.mjs` (reference frames format). Changes there are factory
-  changes, made by hand, never by an agent during a film run (its `AGENTS.md` says so).
-- **Design collection**: `~/Documents/PROJECTS/PIPELINES/prod/design/`. Where finished `DESIGN.md` files go. The getdesign.md files, current format.
-- **Portable skill pattern**: `~/Documents/PROJECTS/MOTION DESIGN/_internal/launch-video-service.md`, section "Portable skill: thin installer plan".
+- **Motion studio**: `~/Documents/PROJECTS/MOTION DESIGN`. Replay target only. Read its files from the frozen copies in
+  `reference/motion-design/` (`AGENTS.md` with the render contract and design references, `lib/motion.js` springs,
+  `lib/recipes.js`, `studio/refs.mjs` reference-frame format), never at the live path. Phase 9's changes there are
+  written in `bridge/motion-design/` here first (owner decision O4).
+- **Design collection**: the owner's publish target, set only through `$DESIGN_ENGINE_PUBLISH_DIR`/`--to`. Format samples are copied in `reference/getdesign/`.
+- **Portable skill pattern**: `reference/motion-design/_internal/launch-video-service.md` (copy), section "Portable skill: thin installer plan".
   The design engine skill follows the same pattern.

@@ -25,7 +25,7 @@ propose the change; don't silently drift from them.
    `node cli.mjs doctor`). Claims in the Progress table without proof don't count.
 2. **Measured, not invented.** No value in any output (tokens.json, motion.json, DESIGN.md) that the engine didn't measure. No
    hardcoded "typical" values standing in for measurements.
-3. **Portable.** No `/home/...` or `~` paths in code, no dependency on `../MOTION DESIGN` or on this machine's browser.
+3. **Portable.** No `/home/...` or `~` paths in code, no dependency on any file outside this repo (outside sources are copied into `reference/`, decision O4) or on this machine's browser.
    Browser resolution follows the order in `01-architecture.md`. CI on a clean runner passes.
 4. **Fixtures are the ground truth.** Tests use `fixtures/` and recorded snapshots, never live sites. Results are within the error
    budgets in `06-build-plan.md`. Watch for tests loosened to pass.
@@ -37,6 +37,6 @@ propose the change; don't silently drift from them.
 **Each review entry:** date, phase, verdict (`pass` / `needs work`), findings ranked most serious first, each with file:line,
 what's wrong, why it matters, and the fix you suggest. Keep it short and specific.
 
-**Stay in scope.** Don't edit `../MOTION DESIGN` (phase 9 changes there are made by hand by the owner). Don't add features
+**Stay in scope.** Don't edit `../MOTION DESIGN` except in phase 9 (owner decision O4: the Builder, on a branch, with the owner approving the merge). Don't add features
 that aren't in the plans; propose them in the review log instead. If you and the builder disagree twice on the same point,
 stop and write it up for the owner under "Needs owner decision" at the top of the review log.

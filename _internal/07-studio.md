@@ -5,7 +5,7 @@ Owner decision 2026-11-18: the engine gets a local UI, as much of the engine's f
 
 ## Rules
 
-- **Same pattern as the motion studio** (`../MOTION DESIGN/studio/`, read for reference, never import from it): a plain Node
+- **Same pattern as the motion studio** (copy of its refs code in `reference/motion-design/studio/`; never import from it): a plain Node
   HTTP server (`studio.mjs`, `npm run studio`), one `studio/index.html`, vanilla JS modules, hash routes, no build step,
   no framework. Small pure modules with `*.test.mjs` next to them.
 - **The UI calls the engine; it never re-implements it.** Capture, validate and publish run the same code as the CLI

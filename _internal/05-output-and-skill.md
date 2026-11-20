@@ -18,7 +18,7 @@ assets/          fonts/ svg/ images/ lottie/ rive/ shaders/
 
 ## DESIGN.md format
 
-Match the current getdesign.md format (see any file in `~/Documents/PROJECTS/PIPELINES/prod/design/`, e.g. `slack.md`),
+Match the current getdesign.md format (copies in `reference/getdesign/`: `airtable.md`, `slack.md`),
 which follows Google's DESIGN.md spec:
 1. YAML front matter: `version`, `name`, `description`, `colors`, `typography`, `rounded`, `spacing`, `components`
    (component values reference tokens: `"{colors.primary}"`).
@@ -57,7 +57,7 @@ Only after `validate` passes. Never overwrites a getdesign.md file of the same n
 
 ## The skill (last phase)
 
-Same pattern as the motion studio's thin installer (`~/Documents/PROJECTS/MOTION DESIGN/_internal/launch-video-service.md`,
+Same pattern as the motion studio's thin installer (copy: `reference/motion-design/_internal/launch-video-service.md`,
 "Portable skill: thin installer plan"):
 - `skill/design-capture/SKILL.md` + `engine.lock` (pinned engine tag) + `scripts/ensure-engine.sh`.
 - Engine installs once to `$DESIGN_ENGINE_HOME/<tag>/` (default `~/.design-engine`), then runs `npm run setup`, which

@@ -20,4 +20,7 @@ Hard rules:
 - Code measures, the model judges. No value in a DESIGN.md that the engine didn't measure.
 - Tests run on `fixtures/` and recorded snapshots, never live sites.
 - Don't edit `../MOTION DESIGN` except in phase 9, and only the files `_internal/03-motion.md` names.
+- Standalone (owner, O4): nothing reads or imports files outside this repo. Outside sources are frozen copies in
+  `reference/` (see its README). Phase 9's files for MOTION DESIGN are written here first, in `bridge/motion-design/`,
+  then copied there; this repo's copy is the master.
 - `out/` holds other sites' assets: never commit it.

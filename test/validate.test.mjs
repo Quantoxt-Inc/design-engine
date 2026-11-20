@@ -37,6 +37,24 @@ test('validator reports exactly the four invented values with line numbers', () 
   }
 });
 
+test('validator accepts a measured lh/size ratio and rejects a wrong one', () => {
+  // GOOD display lineHeight 1.17 == measured 56/48; rewriting it to a
+  // non-measured ratio must fail with a lineHeight problem.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'de-val-lh-'));
+  for (const f of ['tokens.json', 'motion.json', 'graphics.json']) {
+    fs.copyFileSync(path.join(GOOD, f), path.join(dir, f));
+  }
+  const goodText = fs.readFileSync(path.join(GOOD, 'DESIGN.md'), 'utf8');
+  fs.writeFileSync(path.join(dir, 'DESIGN.md'), goodText);
+  assert.equal(validateSite(dir).ok, true, 'measured ratio 1.17 must pass');
+  const wrongText = goodText.replace('lineHeight: 1.17', 'lineHeight: 1.99');
+  fs.writeFileSync(path.join(dir, 'DESIGN.md'), wrongText);
+  const r = validateSite(dir);
+  assert.equal(r.ok, false, 'wrong ratio must fail');
+  assert.ok(r.problems.some((p) => String(p.value) === '1.99' && /lineHeight/.test(p.reason)),
+    `lineHeight problem reported: ${JSON.stringify(r.problems)}`);
+});
+
 test('validator rejects broken YAML and dangling token refs', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'de-val-'));
   for (const f of ['tokens.json', 'motion.json', 'graphics.json']) {

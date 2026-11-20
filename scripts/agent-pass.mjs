@@ -44,6 +44,8 @@ function needEase(s) {
 }
 
 // Exact type group by (first family, 1440 size, weight); max chars wins.
+// lineHeight is the getdesign unitless ratio: measured lh px / measured
+// 1440 font-size px, rounded to 2 decimals.
 function needType(family, size, weight) {
   const cands = (tokens.type || []).filter((t) =>
     t.family[0] === family && Math.abs(t.size[0] - size) <= 0.01 && t.weight === weight);
@@ -51,7 +53,8 @@ function needType(family, size, weight) {
   cands.sort((a, b) => b.chars - a.chars);
   const g = cands[0];
   if (g.lh == null) throw new Error(`type group has no line-height: ${family} ${size} w${weight}`);
-  return { family, size: g.size[0], weight: g.weight, lh: Math.round(g.lh * 100) / 100, ls: String(g.ls) };
+  const ratio = Math.round((g.lh / g.size[0]) * 100) / 100;
+  return { family, size: g.size[0], weight: g.weight, lh: ratio, ls: String(g.ls) };
 }
 
 // Per-site role config: the agent's naming judgement; every value asserted.

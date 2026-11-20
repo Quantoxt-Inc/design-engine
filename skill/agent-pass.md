@@ -24,9 +24,11 @@ variable names from `tokens.json` vars:
   surface / wash from the top surface clusters; accents from high-share accent
   clusters. Key the YAML key off the site's var name where one exists.
 - type: map the largest measured groups to display-xl … caption by 1440 size,
-  keeping each group's exact size, weight, line-height and letter-spacing.
-  Only families the page loaded (graphics.json with observed weights or saved
-  files) may appear in `fontFamily`. A stack-first face with no embedded file
+  keeping each group's exact size, weight and letter-spacing. `lineHeight`
+  is the getdesign unitless ratio: measured line-height px ÷ measured 1440
+  font-size px, rounded to 2 decimals (never a px value). Only families the
+  page loaded (graphics.json with observed weights or saved files) may
+  appear in `fontFamily`. A stack-first face with no embedded file
   (treg's body face) is described in prose, never in the token block.
 - rounded / spacing: pick clean measured values (asserted, not rounded by you).
 - components: one entry per primary cluster kind (nav, button variants,
@@ -56,6 +58,9 @@ avoid; name roles; distil motion into a vocabulary.
   contain a measurable keyword as a standalone word.
 - Font families appear in YAML `fontFamily` only when loaded. Prose may name
   any measured stack face.
+- Typography `lineHeight` is a unitless ratio matching a measured lh/fs pair
+  (±0.01). A px line-height, or a ratio with no measured pair behind it,
+  fails validation.
 - `{section.key}` refs must resolve against the YAML (`component.x` is an
   accepted alias for the `components:` section).
 - No `#id` selectors, no `Npx`-shaped words, no `h1s`-style digit+letter runs

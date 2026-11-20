@@ -2,6 +2,41 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · F40/F41 fixed (overseer pre-score, one commit)
+
+**F40 · fixed.** All 3 `out/<site>/DESIGN.md` typography blocks now write the
+getdesign unitless ratio (`lineHeight` = measured lh px / measured 1440
+font-size px, rounded to 2 decimals) instead of bare px values: dusk
+0.95/0.96/1.03/1.5/1.4/1.38/1.4/1, treg 1.1/1.15/1.85/1.55/1.55/1.25, omniroute
+0.76/1.18/0.9/1.5/1.5/1.5/1.2 (each recomputed from `tokens.json` type groups,
+same rule as the script). `scripts/agent-pass.mjs` `needType` returns the
+ratio; `skill/agent-pass.md` documents the ratio rule and the literal
+discipline. `lib/validate.mjs` collects measured `ratios` (lh/size[0] per type
+group) and flags any YAML typography `lineHeight` that matches no measured
+pair within +/-0.01, and any `lineHeight` written as a length. Fixture
+updates: `validate-good` display/button lineHeights are now the measured
+ratios (1.17 = 56/48, 1.5 = 24/16); `validate-bad` keeps exactly its 4
+problems (its lineHeights set to valid ratios); new test in
+`test/validate.test.mjs` proves a measured ratio passes and 1.99 fails with a
+lineHeight problem. `validate` clean on all 3 sites; `npm test` 69/69.
+(`out/` is git-ignored, so the three DESIGN.md edits live outside the commit.)
+
+**F41 · fixed.** `out/dusk.bot/sample.html` and `out/treg.to/sample.html`
+now carry `@font-face` rules for exactly the families their DESIGN.md token
+blocks name, with the measured weights/axes from `graphics.json`, pointing at
+the site's own saved files via relative URLs (`assets/fonts/`; samples stay
+uncommitted): dusk General Sans 200-700 / Pixelify Sans 500-700 / Geist Mono
+100-900 / Geist Variable 100-900; treg DM Mono 400 + 500 (two files) / Geist
+Pixel 400. Inter files exist for treg but Inter is prose-only, so no rule.
+Checked each sample over local HTTP at 1440 in Chromium (foreground, served
+from `out/<site>/`): `document.fonts.check` true for every declared face
+(dusk 4/4 incl. Geist Variable after the sample gained a caption line that
+actually uses it; treg 3/3 incl. DM Mono 500) with zero failed font requests.
+`out/omniroute.online` has no saved font files (capture report: both Switzer
+Variable URLs "(not saved)", no `assets/fonts/` dir), so no `@font-face` was
+possible there without a new live fetch -- the sample keeps its fallback
+stack. Disclosed, not hidden.
+
 ## 2026-11-20 · Phase 8 builder close-out (F39 fixed in this commit)
 
 **F39 · fixed.** Real-GPU canvas pass works, through the pinned headless

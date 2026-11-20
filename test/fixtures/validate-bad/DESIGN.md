@@ -13,12 +13,12 @@ typography:
     fontFamily: "MadeUp Sans, sans-serif"
     fontSize: 48px
     fontWeight: 500
-    lineHeight: 1.2
+    lineHeight: 1.17
   button:
     fontFamily: "Test Sans, sans-serif"
     fontSize: 17px
     fontWeight: 500
-    lineHeight: 1.4
+    lineHeight: 1.5
 rounded:
   sm: 4px
   md: 8px

@@ -5,9 +5,9 @@ site in the studio design view.
 
 | site | DESIGN.md 1–10 | sample vs live 1–10 | notes |
 |---|---|---|---|
-| dusk.bot | overseer 7 (rendered faces, faithful prose) | overseer 6 (was 3; 2026-11-20 ~07:00) | structure/copy right; cat + inline pixel icons are placeholders (F61); rhythm compressed, card art oversized (F62) |
-| treg.to | overseer 7 (body face now Inter, declared→rendered stated) | overseer 6 (was 2) | 3-column hero, catalog and footer right; favicons are letter placeholders (F61); sculpture boxed/small (F62) |
-| omniroute.online | overseer 7 | overseer 6 (was 2) | full structure right; doodle illustrations + Switzer files not saved (F61); buttons square not pill, deployment diagram as text (F62) |
+| dusk.bot | overseer 7 (rendered faces, faithful prose) | overseer 7 (was 6; after F62 ~09:00) | real cat, meadow frame, sprites, rhythm fixed; icons render black not coloured, sea scene too short (F65) |
+| treg.to | overseer 7 (body face now Inter, declared→rendered stated) | overseer 8 (was 6) | hero, catalog favicons, faded coming-soon row and footer faithful; Aviato/Coresignal placeholders (F65) |
+| omniroute.online | overseer 7 | overseer 7.5 (was 6) | doodle hero (canvas crop), pills, deployment visuals; stray # ghost in H1, sliver on Cloud card (F65) |
 
 ## Replay check (phase 9, owner fills in the verdict)
 

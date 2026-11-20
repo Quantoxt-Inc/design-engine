@@ -2,6 +2,30 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~06:30 · overseer visual QA, round 2 (after c9266d3 + 8654261) · verdict: mostly fixed
+
+Re-shot every treg view at 1440. Fixed and visually confirmed:
+- home fingerprint shows "Inter Ag" (rendered);
+- the type ladder runs to 120+ px, each step in its own face, with declared→rendered labels;
+- the design view's markdown, tables and swatch chips render;
+- the motion view groups by trigger, collapses with "show all", and shows "repeat ×25 every 3.3 s";
+- no 404s in the canvas view, and vert + frag sources are present;
+- SVG tiles sit on a checker;
+- the header fits on one row.
+
+Also fixed by me, outside the studio: (a) `out/*/sample.html` had been force-added in ed1d955. Untracked again in
+7f980d3. My first attempt, 804d7cd, used a pathspec commit and re-added them, which I caught. (b) The F44 wiring in
+lib/capture.mjs was missing from 8654261. Committed in 3c260c1.
+
+Still open, sent to a Builder as F56–F59:
+- F56: canvas draw counts are page-wide and repeated per canvas; "0 draw frames" still shows.
+- F57: an infinite CSS animation is labelled "unclassified"; durations are unrounded; a start time is negative.
+- F58: two treg live crops are still blank or clipped.
+- F59: the icon-set copy contradicts itself, and the SVG tiles render tiny.
+
+**F60 · medium · open · omniroute is slow in every stage** (viewports 116 s, graphics 137 s, components 99 s, motion
+92 s, screenshot 81 s). The frames stage didn't fit into 900 s. Profile it after F56–F59 land.
+
 ## 2026-11-20 ~05:00 · phase 9 review · verdict: pass on code, replay check incomplete (F55)
 
 Verified: bridge/motion-design/lib/web-motion.js is byte-identical to the branch copy. Bridge imports stay inside

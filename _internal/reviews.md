@@ -5,9 +5,9 @@ site in the studio design view.
 
 | site | DESIGN.md 1–10 | sample vs live 1–10 | notes |
 |---|---|---|---|
-| dusk.bot | overseer 7 (rendered faces, faithful prose) | overseer 7 (was 6; after F62 ~09:00) | real cat, meadow frame, sprites, rhythm fixed; icons render black not coloured, sea scene too short (F65) |
-| treg.to | overseer 7 (body face now Inter, declared→rendered stated) | overseer 8 (was 6) | hero, catalog favicons, faded coming-soon row and footer faithful; Aviato/Coresignal placeholders (F65) |
-| omniroute.online | overseer 7 | overseer 7.5 (was 6) | doodle hero (canvas crop), pills, deployment visuals; stray # ghost in H1, sliver on Cloud card (F65) |
+| dusk.bot | overseer 7 (rendered faces, faithful prose) | overseer 8 (after F65 ~09:05) | real cat, coloured inline icons, meadow frame, full sea scene; sample is a reduced page (hero + 5 sections) |
+| treg.to | overseer 7 (body face now Inter, declared→rendered stated) | overseer 8 (was 6) | hero, catalog favicons, faded coming-soon row and footer faithful; Aviato/Coresignal stay labelled placeholders (never fetched by the page) |
+| omniroute.online | overseer 7 | overseer 8 (after F65) | doodle hero, pills, deployment visuals; nits: terminal headers wrap 'Copy command' to 2 lines, doodle crop cut hard at hero bottom |
 
 ## Replay check (phase 9, owner fills in the verdict)
 

@@ -7,6 +7,7 @@ export const EVIDENCE_TYPES = {
   '.png': 'image/png',
   '.json': 'application/json',
   '.md': 'text/markdown; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.webp': 'image/webp',

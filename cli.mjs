@@ -98,12 +98,47 @@ async function main() {
   const cmd = process.argv[2];
   if (cmd === 'capture') return cmdCapture();
   if (cmd === 'doctor') return cmdDoctor();
-  if (cmd === 'validate' || cmd === 'publish') {
-    console.error(`${cmd} lands in phase 8 (agent pass + validator).`);
+  if (cmd === 'validate') return cmdValidate();
+  if (cmd === 'publish') return cmdPublish();
+  console.log('usage: node cli.mjs <capture|doctor|validate|publish> ...');
+  process.exit(1);
+}
+
+async function cmdValidate() {
+  const { validateSite, formatProblems } = await import('./lib/validate.mjs');
+  const dir = process.argv[3];
+  if (!dir) { console.error('usage: node cli.mjs validate out/<site>'); process.exit(1); }
+  const { ok, problems } = validateSite(dir);
+  for (const line of formatProblems(problems)) console.log(line);
+  console.log(ok ? 'validate: clean' : `validate: ${problems.length} problem(s)`);
+  process.exit(ok ? 0 : 1);
+}
+
+async function cmdPublish() {
+  const { validateSite, formatProblems } = await import('./lib/validate.mjs');
+  const dir = process.argv[3];
+  if (!dir) { console.error('usage: node cli.mjs publish out/<site> [--to dir] [--force]'); process.exit(1); }
+  const rest = process.argv.slice(4);
+  let to = null, force = false;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--to') { to = rest[++i]; if (!to) { console.error('publish: --to needs a directory'); process.exit(1); } }
+    else if (rest[i] === '--force') force = true;
+    else { console.error(`publish: unknown flag ${rest[i]} (accepts only --to and --force)`); process.exit(1); }
+  }
+  const { ok, problems } = validateSite(dir);
+  if (!ok) {
+    for (const line of formatProblems(problems)) console.log(line);
+    console.error(`publish: refused (validate failed with ${problems.length} problem(s))`);
     process.exit(1);
   }
-  console.log('usage: node cli.mjs <capture|doctor> ...');
-  process.exit(1);
+  const { publishSite } = await import('./lib/publish.mjs');
+  try {
+    const dest = publishSite(dir, { to, force });
+    console.log(`published ${dest}`);
+  } catch (e) {
+    console.error(`publish: refused (${e.message})`);
+    process.exit(1);
+  }
 }
 
 main().catch((e) => { console.error(e.message || e); process.exit(1); });

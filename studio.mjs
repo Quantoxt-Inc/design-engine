@@ -20,6 +20,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { listCaptures, readCapture, siteFile, validSite, EVIDENCE_TYPES } from './studio/sites.mjs';
+import { validateSite } from './lib/validate.mjs';
+import { publishSite } from './lib/publish.mjs';
 import { runCapture } from './lib/capture.mjs';
 import { isLoopbackUrl } from './lib/report.mjs';
 import { extname } from 'node:path';
@@ -161,14 +163,55 @@ async function api(req, res, pathname, query) {
   }
 
   const siteOv = pathname.match(/^\/api\/sites\/([^/]+)$/);
-  if (siteOv && req.method === 'GET') {
-    const site = decodeURIComponent(siteOv[1]);
+  if (siteOv && req.method === 'GET') {    const site = decodeURIComponent(siteOv[1]);
     const root = getRun(site)?.dirRoot || OUT;
     const cap = readCapture(root, site);
     if (!cap) return send(res, 404, { error: `No capture for ${site}.` });
     let md = null;
     try { md = await readFile(join(root, site, 'report.md'), 'utf8'); } catch {}
     return send(res, 200, { ...cap, reportMd: md });
+  }
+
+  // Phase 8: DESIGN.md + validator result for #/site/<site>/design.
+  // Same validateSite() the CLI uses; the UI never computes a value.
+  const designOne = pathname.match(/^\/api\/sites\/([^/]+)\/design$/);
+  if (designOne && req.method === 'GET') {
+    const site = decodeURIComponent(designOne[1]);
+    const root = getRun(site)?.dirRoot || OUT;
+    if (!validSite(site)) return send(res, 404, { error: `No capture for ${site}.` });
+    let md = null;
+    try { md = await readFile(join(root, site, 'DESIGN.md'), 'utf8'); } catch {}
+    if (md == null) return send(res, 404, { error: `No DESIGN.md for ${site} yet — run the agent pass.` });
+    let validation;
+    try { validation = validateSite(join(root, site)); }
+    catch (e) { validation = { ok: false, problems: [{ line: 0, value: 'DESIGN.md', reason: String(e?.message || e) }] }; }
+    return send(res, 200, { site, designMd: md, validation });
+  }
+
+  // Phase 8: publish a validated DESIGN.md. Same publishSite() as the CLI:
+  // refuses when validate fails, never overwrites without force.
+  const pubOne = pathname.match(/^\/api\/sites\/([^/]+)\/publish$/);
+  if (pubOne && req.method === 'POST') {
+    const origin = req.headers.origin;
+    if (origin && !sameOrigin(origin)) return send(res, 403, { error: 'Cross-origin request refused.' });
+    const site = decodeURIComponent(pubOne[1]);
+    const root = getRun(site)?.dirRoot || OUT;
+    if (!validSite(site)) return send(res, 404, { error: `No capture for ${site}.` });
+    let body = {};
+    try { body = JSON.parse(await readBody(req)); }
+    catch (e) { return e.message === 'too large' ? send(res, 413, { error: 'Body over 256 KB.' }) : send(res, 400, { error: 'Request body must be JSON.' }); }
+    let validation;
+    try { validation = validateSite(join(root, site)); }
+    catch (e) { return send(res, 422, { error: `validate failed: ${String(e?.message || e)}` }); }
+    if (!validation.ok) return send(res, 422, { error: `validate failed with ${validation.problems.length} problem(s)`, problems: validation.problems });
+    try {
+      const dest = publishSite(join(root, site), { to: body.to || null, force: body.force === true });
+      return send(res, 200, { site, dest });
+    } catch (e) {
+      const msg = String(e?.message || e);
+      if (/exists \(pass --force/.test(msg)) return send(res, 409, { error: msg });
+      return send(res, 400, { error: msg });
+    }
   }
 
   if (pathname.match(/^\/api\/sites\/[^/]+\/file$/) && req.method === 'GET') {

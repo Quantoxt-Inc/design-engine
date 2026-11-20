@@ -1,0 +1,54 @@
+---
+version: alpha
+name: good-test-analysis
+description: A minimal fixture proving the validator accepts measured values.
+colors:
+  primary: "#2f7bf2"
+  ink: "#111111"
+  canvas: "#ffffff"
+  on-light: "#ffffff"
+typography:
+  display:
+    fontFamily: "Test Sans, sans-serif"
+    fontSize: 48px
+    fontWeight: 500
+    lineHeight: 1.2
+  button:
+    fontFamily: "Test Sans, sans-serif"
+    fontSize: 16px
+    fontWeight: 500
+    lineHeight: 1.4
+rounded:
+  sm: 4px
+  md: 8px
+  pill: 9999px
+spacing:
+  xs: 8px
+  md: 16px
+  lg: 24px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-light}"
+    typography: "{typography.button}"
+    rounded: "{rounded.md}"
+    padding: 16px 24px
+motion:
+  entrance: cubic-bezier(0.16, 1, 0.3, 1)
+  entrance-duration: 900ms
+  hover: ease-out
+  hover-duration: 200ms
+---
+
+## Overview
+
+A tiny page with a white canvas and dark ink type, one blue action colour.
+
+## Colors
+
+- **Primary** (`{colors.primary}`): the single action colour.
+- **Ink** (`{colors.ink}`): body type. **Canvas** (`{colors.canvas}`): the page surface.
+
+## Motion
+
+Entrances run under a second with an expo-like timing; hovers are quick.

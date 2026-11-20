@@ -2,6 +2,28 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · Phase 8 builder close-out (F39 fixed in this commit)
+
+**F39 · fixed.** Real-GPU canvas pass works, through the pinned headless
+shell only. Measured on this box (Intel HD 620, /dev/dri present): the full
+chrome binary (`chromium-1243/chrome`) exposes no WebGL at all under
+Playwright (`getContext('webgl2')` returns null, even with GPU flags), while
+the pinned headless shell + `--enable-gpu --ignore-gpu-blocklist
+--use-angle=vulkan --enable-features=Vulkan,VulkanFromANGLE,
+DefaultANGLEVulkan` reports `ANGLE (Intel, Vulkan 1.4.318 …)` and
+`failIfMajorPerformanceCaveat` contexts succeed. `DESIGN_ENGINE_GPU=1` makes
+the live browser launch that shell path (frames kind untouched; nothing is
+spoofed — pages run their own checks; gpu line in report.md). Verified with
+one treg run (`DESIGN_ENGINE_GPU=1 … --budget 600`, exit 0, FULL green):
+4 canvases attached with real sizes instead of removed contexts, 19 WebGL
+programs with saved shaders + uTime series, 2 region frame sheets in refs/.
+F39's second half (draw counts) is hooked in `lib/instruments/graphics.js`
+(`drawArrays`/`drawElements` on both GL protos), counted page-wide into
+`graphics.json` webgl entries (treg: 58257/67175) and named in per-canvas
+summaries; the canvas fixture asserts `draws.drawArrays > 0`. Phase wall
+time ~4 h (F39 GPU debugging took ~1 h of it, over the 30-min box — the
+launch-path surprise above is why).
+
 ## 2026-11-20 03:20 · phase 7 review · verdict: pass, with one "Done when" gap (F39)
 
 Verified: `npm test` 63/63 on my run, with no headless shell left over afterwards. F38 is fixed: treg's screenshot stage
@@ -478,6 +500,11 @@ snapshot, restore; add a test on `dark.html` with the media query removed so onl
 ---
 
 ## Needs owner decision
+
+- **O4 · decided 2026-11-20 by owner:** phase 9's edits in `../MOTION DESIGN` are made by the Builder (not by hand), on
+  a branch there. The overseer reviews them and the owner approves the merge. **No cross-project code imports, ever:**
+  MOTION DESIGN code never imports from DESIGN-ENGINE and the reverse. Shared logic is copied, with a comment naming
+  the source file and commit. Reading the engine's output folder (data files) is fine.
 
 - **O3 · decided 2026-11-18 by owner:** phase 0 fixes (F14–F23, `3d301e4`, CI green) accepted on the builder's own test evidence, without an overseer re-run. Proceed to S0.
 - **O2 · decided 2026-11-18 by owner: local studio UI.** Plan in `_internal/07-studio.md`; new phase S0 after phase 0 passes review; every later phase ships its studio view. Two open sub-questions listed at the end of `07-studio.md` (defaults proposed there).

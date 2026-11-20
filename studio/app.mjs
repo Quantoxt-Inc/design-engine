@@ -261,7 +261,7 @@ async function viewSite(site, sub) {
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
   const hasTokens = !!(tokens && tokens.colors);
-  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`], ['canvas', `#/site/${site}/canvas`], ['motion', `#/site/${site}/motion`]];
+  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`], ['canvas', `#/site/${site}/canvas`], ['motion', `#/site/${site}/motion`], ['design', `#/site/${site}/design`]];
   const nav = `<nav class="tabs" aria-label="Site views">${tabs.map(([k, h]) => `<a href="${h}" aria-selected="${(sub || 'overview') === k}">${k}</a>`).join('')}</nav>`;
   if (sub && sub !== 'overview') return viewTokens(site, sub, tokens, ov, nav);
   const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
@@ -293,6 +293,7 @@ async function viewSite(site, sub) {
 async function viewTokens(site, which, tokens, ov, nav) {
   figNo = 0;
   if (which === 'motion') return viewMotion(site, nav);
+  if (which === 'design') return viewDesign(site, nav);
   if (!tokens || !tokens.colors) {
     app.innerHTML = `<h1>${esc(site)}</h1>${nav}<p>No tokens yet for ${esc(site)} — capture the site first.</p>`;
     return;
@@ -581,6 +582,65 @@ async function viewCanvas(site, nav) {
   }
 }
 
+/* ---------------- design ---------------- */
+async function viewDesign(site, nav) {
+  figNo = 0;
+  let data;
+  try { data = await api(`/api/sites/${encodeURIComponent(site)}/design`); }
+  catch (e) {
+    app.innerHTML = `<h1>${esc(site)} · design</h1>${nav}<p class="bad mono">${esc(e.message)}</p>`;
+    return;
+  }
+  const { designMd, validation } = data;
+  const probs = validation?.problems || [];
+  const bodyOnly = String(designMd).replace(/^---[\s\S]*?---\r?\n?/, '');
+  const byLine = new Map();
+  for (const p of probs) {
+    if (!byLine.has(p.line)) byLine.set(p.line, []);
+    byLine.get(p.line).push(p);
+  }
+  const rawLines = String(designMd).split('\n');
+  const raw = rawLines.map((ln, i) => {
+    const ps = byLine.get(i + 1) || [];
+    return `<div class="rawline${ps.length ? ' bad' : ''}"><span class="lineno">${i + 1}</span><span>${esc(ln) || ' '}${ps.length ? ` <b>← ${ps.map((p) => esc(p.value)).join(', ')}</b>` : ''}</span></div>`;
+  }).join('');
+  app.innerHTML = `<h1>${esc(site)} · design</h1>${nav}
+    <p>${validation?.ok
+      ? '<span class="badge ok">validate clean</span>'
+      : `<span class="badge bad">validate: ${probs.length} problem(s)</span>`}
+      <button type="button" id="revalidate" style="margin-left:12px">Validate</button></p>
+    <figure class="plate"><div class="plate-body reportwrap">${renderMd(bodyOnly)}</div>${fig(`${site} · DESIGN.md`, 'rendered from the agent pass')}</figure>
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Raw + validator</h3>
+      <div class="rawdesign mono">${raw}</div>
+      ${probs.length ? `<ul>${probs.map((p) => `<li class="bad mono">line ${p.line}: ${esc(p.value)} — ${esc(p.reason)}</li>`).join('')}</ul>` : '<p class="mono muted">every value measured. publish when ready.</p>'}
+    </div>${fig(`${site} · validation`, probs.length ? `${probs.length} invented value(s) highlighted on their lines` : 'clean')}</figure>
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">Publish</h3>
+      <p class="mono muted" style="font-size:11.5px">copies DESIGN.md to a directory (server default <code>$DESIGN_ENGINE_PUBLISH_DIR</code>). refuses unless validate passes; never overwrites without the force equivalent.</p>
+      <label class="mono" style="font-size:12px">to <input id="pubto" type="text" placeholder="server default" style="width:280px"></label>
+      <label class="mono" style="font-size:12px;margin-left:12px"><input id="pubforce" type="checkbox"> overwrite</label>
+      <button type="button" id="pubbtn" class="primary" style="margin-left:12px">Publish</button>
+      <p class="mono" id="pubmsg" style="font-size:12px"></p>
+    </div>${fig(`${site} · publish`, 'confirm + force equivalent')}</figure>`;
+  document.getElementById('revalidate').addEventListener('click', () => viewDesign(site, nav));
+  document.getElementById('pubbtn').addEventListener('click', async () => {
+    const to = document.getElementById('pubto').value.trim();
+    const force = document.getElementById('pubforce').checked;
+    const dest = to || 'the server default directory';
+    if (!window.confirm(`Publish ${site} DESIGN.md to ${dest}${force ? ' (OVERWRITE if it exists)' : ''}?`)) return;
+    const msg = document.getElementById('pubmsg');
+    msg.textContent = 'publishing…';
+    try {
+      const r = await api(`/api/sites/${encodeURIComponent(site)}/publish`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ to: to || null, force }),
+      });
+      msg.innerHTML = `<span class="ok">published ${esc(r.dest)}</span>`;
+    } catch (e) { msg.innerHTML = `<span class="bad">refused: ${esc(e.message)}</span>`; }
+  });
+}
+
 /* ---------------- motion ---------------- */
 async function viewMotion(site, nav) {
   figNo = 0;
@@ -809,7 +869,7 @@ async function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
-  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics|canvas|motion)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics|canvas|motion|design)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) await viewRun(decodeURIComponent(run[1]));
   else if (sub) await viewSite(decodeURIComponent(sub[1]), sub[2]);

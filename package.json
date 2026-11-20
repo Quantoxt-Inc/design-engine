@@ -9,12 +9,13 @@
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
-    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/studio-canvas.test.mjs test/tokens.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/canvas.test.mjs test/perf-budget.test.mjs test/motion.test.mjs test/motion-fit.test.mjs test/motion-js.test.mjs test/signal.test.mjs",
+    "test": "node --test test/browser.test.mjs test/tall.test.mjs test/overlays.test.mjs test/frames.test.mjs studio/sites.test.mjs test/studio.test.mjs test/studio-canvas.test.mjs test/studio-design.test.mjs test/tokens.test.mjs test/states-components.test.mjs test/crops.test.mjs test/graphics.test.mjs test/canvas.test.mjs test/perf-budget.test.mjs test/motion.test.mjs test/motion-fit.test.mjs test/motion-js.test.mjs test/signal.test.mjs test/validate.test.mjs",
     "doctor": "node cli.mjs doctor",
     "studio": "node studio.mjs"
   },
   "dependencies": {
     "playwright-core": "1.63.0",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "yaml": "2.9.1"
   }
 }

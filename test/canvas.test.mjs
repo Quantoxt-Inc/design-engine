@@ -75,6 +75,8 @@ test('canvas.html matches hand-written canvas.expected.json (subset)', async () 
     const series = w1.timeSamples.uTime || w1.timeSamples.u_time || [];
     assert.ok(series.length > 3, `uTime samples, got ${series.length}`);
     assert.ok(series[series.length - 1][1] > series[0][1], 'uTime rises across frames');
+    // F39: WebGL draw calls are counted (drawArrays per frame here).
+    assert.ok((w1.draws?.drawArrays || 0) > 0, `drawArrays counted, got ${JSON.stringify(w1.draws)}`);
 
     // Lottie structure-checked, rive saved by extension.
     assert.equal(graphics.lottie.length, exp.lottie.count);

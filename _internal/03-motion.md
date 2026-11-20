@@ -109,7 +109,7 @@ queries update at once, but scripts that read `matchMedia` only at load won't no
 
 ## 6. Motion studio bridge
 
-Target: `~/Documents/PROJECTS/MOTION DESIGN`. **Factory change, made by hand, not by a film agent** (its `AGENTS.md`).
+Target: `~/Documents/PROJECTS/MOTION DESIGN`. **Factory change, not by a film agent** (its `AGENTS.md`). Owner decision O4 (2026-11-20): the Builder makes it on a branch there, the overseer reviews, and the owner approves the merge. No cross-project imports: copy shared code and name its source.
 
 - New `lib/web-motion.js` there, pure functions of t, obeying its render contract (`AGENTS.md`, "Render contract":
   no CSS transitions, no rAF state, seeded noise only):

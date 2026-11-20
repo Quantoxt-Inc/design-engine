@@ -1,5 +1,5 @@
 // design-engine studio: measurement lab / specimen plates (see studio/DESIGN.md).
-// Hash routes: #/  #/run/:site  #/site/:site  #/site/:site/{colors,type,layout,components}
+// Hash routes: #/  #/run/:site  #/site/:site  #/site/:site/{colors,type,layout,components,graphics,canvas,motion}
 // Everything shown comes from the API (which reads out/<site>/ files).
 // Captured files load only through <img>, never inlined.
 const app = document.getElementById('app');
@@ -261,7 +261,7 @@ async function viewSite(site, sub) {
   let tokens = null;
   try { tokens = await api(`/api/sites/${esc(site)}/file?path=${encodeURIComponent('tokens.json')}`); } catch {}
   const hasTokens = !!(tokens && tokens.colors);
-  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`], ['motion', `#/site/${site}/motion`]];
+  const tabs = [['overview', `#/site/${site}`], ['colour', `#/site/${site}/colors`], ['type', `#/site/${site}/type`], ['layout', `#/site/${site}/layout`], ['components', `#/site/${site}/components`], ['graphics', `#/site/${site}/graphics`], ['canvas', `#/site/${site}/canvas`], ['motion', `#/site/${site}/motion`]];
   const nav = `<nav class="tabs" aria-label="Site views">${tabs.map(([k, h]) => `<a href="${h}" aria-selected="${(sub || 'overview') === k}">${k}</a>`).join('')}</nav>`;
   if (sub && sub !== 'overview') return viewTokens(site, sub, tokens, ov, nav);
   const shots = (ov.evidence || []).filter((f) => f.path.startsWith('evidence/page-'));
@@ -411,6 +411,7 @@ async function viewTokens(site, which, tokens, ov, nav) {
     return;
   }
   if (which === 'graphics') return viewGraphics(site, nav);
+  if (which === 'canvas') return viewCanvas(site, nav);
   /* components */
   const comps = tokens.components || [];
   const minor = tokens.components_minor || [];
@@ -504,6 +505,80 @@ async function viewGraphics(site, nav) {
       ${(gfx.rive || []).map((r) => `<tr><th>rive ${esc(r.id)}</th><td class="mono"><a href="${file(r.file)}">file</a></td></tr>`).join('')}
     </table></div>${fig(`${site} · motion assets`, 'presence only — phase 7 replays them')}</figure>` : ''}
     ${(gfx.notes || []).length ? `<p class="mono muted" style="font-size:11.5px">notes: ${gfx.notes.map(esc).join(' · ')}</p>` : ''}`;
+}
+
+/* ---------------- canvas ---------------- */
+async function viewCanvas(site, nav) {
+  figNo = 0;
+  let gfx = null;
+  try { gfx = await api(`/api/sites/${encodeURIComponent(site)}/file?path=${encodeURIComponent('graphics.json')}`); }
+  catch { app.innerHTML = `<h1>${esc(site)} · canvas</h1>${nav}<p>No graphics yet for ${esc(site)} — capture the site first.</p>`; return; }
+  if (gfx.phase === 0 || !('canvas' in gfx)) {
+    app.innerHTML = `<h1>${esc(site)} · canvas</h1>${nav}<p>Capture predates phase 7 — re-capture for canvas, WebGL, Lottie and Rive.</p>`;
+    return;
+  }
+  const file = (rel) => `/api/sites/${esc(site)}/file?path=${encodeURIComponent(rel)}`;
+  const canvases = gfx.canvas || [], webgl = gfx.webgl || [];
+  const lottie = gfx.lottie || [], rive = gfx.rive || [];
+  const hist = (bins) => {
+    const b = bins || [];
+    const mx = Math.max(1, ...b);
+    return `<span class="lhist" title="line-length histogram, 20 px bins">${b.map((v, i) => `<i style="height:${Math.max(2, Math.round(v / mx * 28))}px" title="${i * 20}–${i === b.length - 1 ? '+' : (i + 1) * 20}px: ${v}"></i>`).join('')}</span>`;
+  };
+  app.innerHTML = `<h1>${esc(site)} · canvas</h1>${nav}
+    <p class="lede">${canvases.length} canvas${canvases.length === 1 ? '' : 'es'} · ${webgl.length} WebGL program${webgl.length === 1 ? '' : 's'}${gfx.three ? ' · THREE scene summarized' : ''} · ${lottie.length} Lottie · ${rive.length} Rive. Canvas motion is drawn by code: summaries + frame sheets, never a replayable timeline.</p>
+    ${canvases.length ? canvases.map((c) => `
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">canvas ${esc(c.id)} <span class="mono muted">· ${c.size.join('×')} px · ${esc(c.kind || '2d')} · ${c.frames || 0} draw frames</span></h3>
+      <p class="mono" style="font-size:12px">${esc(c.summary || '')}</p>
+      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>` : '<p class="mono muted">no frame sheet</p>'}
+      <table class="meta">
+        <tr><th>draw calls / frame</th><td class="mono">${Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</td></tr>
+        <tr><th>composite ops</th><td class="mono">${Object.entries(c.compOps || {}).map(([k, v]) => `${k} ×${v}`).join(' · ') || (c.frames ? 'source-over only' : 'no draws observed')}</td></tr>
+        <tr><th>line lengths</th><td class="mono">${c.lineDist?.n ? `n=${c.lineDist.n} mean=${c.lineDist.mean}px ${hist(c.lineDist.bins)}` : 'no lines drawn'}</td></tr>
+      </table>
+    </div>${fig(`${site} · ${c.id}`, 'measured summary + region frame sheet')}</figure>`).join('') : '<p class="muted">No canvases on this page.</p>'}
+    ${webgl.length ? webgl.map((w) => `
+    <figure class="plate"><div class="plate-body">
+      <h3 style="margin-top:0">shader ${esc(w.id)} <span class="mono muted">· uniforms: ${(w.uniforms || []).join(', ') || 'none captured'}${w.hasTime ? ' · time-like uniform live' : ''}</span></h3>
+      <p>${(w.shaders || []).map((s) => `<a class="btn" href="${file(s)}" target="_blank" rel="noopener">${esc(s.split('/').pop())}</a>`).join(' ')}</p>
+      <details><summary class="mono muted">shader source</summary><pre class="mono shsrc" data-src="${esc((w.shaders || []).find((s) => s.endsWith('.frag')) || w.shaders[0] || '')}">loading…</pre></details>
+      ${Object.entries(w.timeSamples || {}).map(([n, s]) => `<p class="mono muted" style="font-size:11.5px">${esc(n)}: ${s.length} samples, ${s.length ? `${s[0][1]} → ${s[s.length - 1][1]}` : '—'}</p>`).join('')}
+    </div>${fig(`${site} · ${w.id}`, 'GLSL saved from shaderSource; time-like uniform values per frame')}</figure>`).join('') : ''}
+    ${gfx.three ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Three.js</h3><p class="mono" style="font-size:12px">${esc(gfx.three.summary || '')}</p></div>${fig(`${site} · three`, 'scene summary when a renderer is reachable')}</figure>` : ''}
+    ${lottie.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Lottie ×${lottie.length}</h3>
+      ${lottie.map((l) => `<div class="lottierow"><div class="lottieslot" data-file="${esc(l.file)}"></div>
+        <p class="mono muted" style="font-size:11.5px">v${esc(l.version || '?')} · ${l.frames} frames · ${l.layers} layers · <a href="${file(l.file)}">file</a> · ${esc(l.src || '')}</p></div>`).join('')}
+    </div>${fig(`${site} · lottie`, 'played with vendored lottie-web 5.12.2 (MIT, Bodymovin)')}</figure>` : ''}
+    ${rive.length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Rive ×${rive.length}</h3><table class="meta">
+      ${rive.map((r) => `<tr><th>${esc(r.id)}</th><td class="mono"><a href="${file(r.file)}">file</a> · ${(r.bytes / 1024).toFixed(1)} KB · state machine names need the Rive runtime</td></tr>`).join('')}
+    </table></div>${fig(`${site} · rive`, 'files saved from network bodies')}</figure>` : ''}
+    ${(gfx.notes || []).filter((n) => /canvas|rive|particle/i.test(n)).map((n) => `<p class="mono muted" style="font-size:11.5px">note: ${esc(n)}</p>`).join('')}`;
+  // Shader sources on demand (they can be long).
+  document.querySelectorAll('pre.shsrc').forEach((pre) => {
+    fetch(file(pre.dataset.src)).then((r) => r.text()).then((t) => { pre.textContent = t.slice(0, 6000); }).catch(() => { pre.textContent = '(unreadable)'; });
+  });
+  // Lottie playback, vendored (no CDN, no captured code in the chrome).
+  if (lottie.length) {
+    try {
+      if (!window.lottie) {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = '/vendor/lottie.min.js';
+          s.onload = res; s.onerror = rej;
+          document.head.appendChild(s);
+        });
+      }
+      document.querySelectorAll('.lottieslot').forEach((slot) => {
+        try {
+          window.lottie.loadAnimation({
+            container: slot, renderer: 'svg', loop: true, autoplay: true,
+            path: file(slot.dataset.file),
+          });
+        } catch { slot.innerHTML = '<p class="muted">player failed</p>'; }
+      });
+    } catch { document.querySelectorAll('.lottieslot').forEach((s) => { s.innerHTML = '<p class="muted">player unavailable</p>'; }); }
+  }
 }
 
 /* ---------------- motion ---------------- */
@@ -734,7 +809,7 @@ async function route() {
   flash.textContent = '';
   const h = location.hash || '#/';
   const run = h.match(/^#\/run\/([^/]+)$/);
-  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics|motion)$/);
+  const sub = h.match(/^#\/site\/([^/]+)\/(colors|type|layout|components|graphics|canvas|motion)$/);
   const site = h.match(/^#\/site\/([^/]+)$/);
   if (run) await viewRun(decodeURIComponent(run[1]));
   else if (sub) await viewSite(decodeURIComponent(sub[1]), sub[2]);

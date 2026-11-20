@@ -141,6 +141,13 @@ kickters/eyebrows, metric-hero headers.
   from parsed stops, proving the parse); textures table; font specimens
   set in the captured faces via `@font-face` to the file endpoint
   (reference display only); canvas/Lottie/Rive presence.
+- `#/site/:site/canvas` (phase 7 scope) — one plate per canvas: measured
+  summary (draw calls/frame by type, composite ops, line-length histogram
+  as bars), region frame sheet (`refs/` format), WebGL plates (shader
+  source in `<details>`, uniform names, time-like uniform ranges), THREE
+  scene summary when a renderer is reachable, Lottie played with vendored
+  lottie-web (no CDN), Rive files linked with the runtime limit stated.
+  Canvas motion is evidence, not a timeline — the lede says so.
 
 S2 amends the above: Bricolage condensed titles/figures, margin numbers,
 home fingerprint cards, palette bar + dense rows + Aa tiles, type ladder
@@ -154,4 +161,6 @@ in site faces, contain crops with W×H labels, overview section markers.
 - `studio/fonts/` — vendored woff2 + OFL licence texts. Bricolage Grotesk
   (variable, `bricolage-latin{,-ext}.woff2` + `OFL.txt`) and IBM Plex Mono.
   Never a CDN, never a captured font in the chrome.
+- `studio/vendor/lottie.min.js` + `lottie-LICENSE.md` — vendored lottie-web
+  5.12.2 (MIT, Bodymovin) for the canvas view Lottie playback. No CDN.
 - `studio/DESIGN.md` — this file.

@@ -363,6 +363,15 @@ details .cards { padding: 0 18px 18px; }
 .gradre { height: 90px; border: 1px solid var(--hairline); border-radius: var(--radius); }
 .sw { display: inline-block; width: 18px; height: 18px; border: 1px solid var(--hairline-strong); border-radius: 4px; vertical-align: -4px; margin-right: 3px; }
 
+/* ---- canvas (phase 7) ---- */
+.lhist { display: inline-flex; align-items: flex-end; gap: 2px; height: 30px; vertical-align: middle; margin-left: 8px; }
+.lhist i { display: block; width: 8px; background: var(--muted); min-height: 2px; }
+.shsrc { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+.lottierow { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
+.lottierow:last-child { border-bottom: none; }
+.lottieslot { width: 220px; height: 160px; flex: none; border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--ground); overflow: hidden; }
+.lottieslot svg { width: 100%; height: 100%; }
+
 /* ---- 390px ---- */
 @media (max-width: 560px) {
   main { padding: 18px 14px 60px; }

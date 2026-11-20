@@ -36,6 +36,7 @@ const PUBLIC = {
   'index.html': 'text/html; charset=utf-8',
   'app.mjs': 'text/javascript',
   'style.css': 'text/css',
+  'vendor/lottie.min.js': 'text/javascript',
   'fonts/bricolage-latin.woff2': 'font/woff2',
   'fonts/bricolage-latin-ext.woff2': 'font/woff2',
   'fonts/ibmplexmono-400.woff2': 'font/woff2',
@@ -84,7 +85,7 @@ async function startRun(url) {
   // F30: loopback (fixture/manual) runs go to a temp dir, never the repo's
   // out/ — otherwise out/127.0.0.1 shows in the captures list. Sites
   // endpoints below read through run.dirRoot while the run is remembered.
-  runCapture(url, { outRoot: isLoopbackUrl(url) ? null : OUT, runToken: run.token, onEvent: emit }).then((r) => {
+  runCapture(url, { outRoot: isLoopbackUrl(url) ? null : OUT, runToken: run.token, onEvent: emit, budgetAuto: true }).then((r) => {
     run.status = r.status;
     run.failures = r.failures;
     run.endedAt = new Date().toISOString();

@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>three stub</title></head>
+<body>
+<script>
+  // Minimal THREE + renderer stub: enough for the scene-summary probe to
+  // find a revision and traverse one scene graph. No real WebGL involved.
+  window.THREE = { REVISION: '168' };
+  window.__deRenderer = {
+    scene: { children: [
+      { type: 'Mesh', geometry: { type: 'BoxGeometry' }, material: { type: 'MeshStandardMaterial' } },
+      { type: 'Mesh', geometry: { type: 'PlaneGeometry' }, material: { type: 'MeshBasicMaterial' } },
+      { type: 'AmbientLight' },
+      { type: 'PerspectiveCamera' }
+    ] }
+  };
+</script>
+</body></html>

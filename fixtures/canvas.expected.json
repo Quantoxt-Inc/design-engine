@@ -1,0 +1,17 @@
+{
+  "_note": "Hand-written ground truth for fixtures/canvas.html. Particle layout is static (mulberry32(7), 300 points on 600x400), so per-frame call counts are exact; links/lineMean were computed once from the fixture's own generator and frozen here.",
+  "canvas2d": {
+    "count": 1,
+    "w": 600,
+    "h": 400,
+    "op": "lighter",
+    "arcsPerFrame": 300,
+    "fillsPerFrame": 300,
+    "links": 7117,
+    "linkDist": 120,
+    "lineMean": 78.33
+  },
+  "webgl": { "count": 1, "uniforms": ["uTime", "uRes"], "fragHas": "uTime" },
+  "lottie": { "count": 1, "version": "5.7.4", "frames": 30, "layers": 2 },
+  "rive": { "count": 1 }
+}

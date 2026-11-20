@@ -5,7 +5,7 @@ import { runCapture } from './lib/capture.mjs';
 import { resolveBrowser, browserVersion } from './lib/browser.mjs';
 
 function parseCaptureArgs(argv) {
-  const out = { url: null, outRoot: null, budgetMs: 240000 };
+  const out = { url: null, outRoot: null, budgetMs: 240000, budgetAuto: true };
   const rest = argv.slice(3);
   if (!rest[0] || rest[0].startsWith('--')) return { error: 'usage: node cli.mjs capture <url> [--out dir] [--budget seconds]' };
   out.url = rest[0];
@@ -19,6 +19,7 @@ function parseCaptureArgs(argv) {
       const val = Number(rest[++i]);
       if (!isFinite(val) || val <= 0) return { error: '--budget needs a positive number of seconds' };
       out.budgetMs = Math.round(val * 1000);
+      out.budgetAuto = false;
     } else if (flag.startsWith('--')) {
       return { error: `unknown flag ${flag} (capture accepts only --out and --budget)` };
     } else {
@@ -57,6 +58,7 @@ async function cmdCapture() {
   const { dir, failures, status } = await runCapture(parsed.url, {
     outRoot: parsed.outRoot,
     budgetMs: parsed.budgetMs,
+    budgetAuto: parsed.budgetAuto,
     control,
     onEvent: (e) => {
       if (e.type === 'stage' && e.phase === 'end') {

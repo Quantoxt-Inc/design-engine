@@ -41,6 +41,9 @@ test('studio routes serve the sample capture and block traversal', async (t) => 
   const tokens = await (await fetch(`${base}/api/sites/sample.test/file?path=${encodeURIComponent('tokens.json')}`)).json();
   assert.equal(tokens.colors[0].hex, '#0b0b0f');
   assert.equal(tokens.colors[0].var, '--bg');
+  // Phase 7: canvas view data rides the same endpoint.
+  const gfx = await (await fetch(`${base}/api/sites/sample.test/file?path=${encodeURIComponent('graphics.json')}`)).json();
+  assert.ok(Array.isArray(gfx.svg) && Array.isArray(gfx.canvas), 'graphics.json shape');
 
   const png = await fetch(`${base}/api/sites/sample.test/file?path=${encodeURIComponent('evidence/page-1440.png')}`);
   assert.equal(png.status, 200);
@@ -48,6 +51,12 @@ test('studio routes serve the sample capture and block traversal', async (t) => 
   assert.ok((png.headers.get('content-security-policy') || '').includes('sandbox'));
   assert.equal(png.headers.get('x-content-type-options'), 'nosniff');
   assert.ok((await png.arrayBuffer()).byteLength > 0);
+
+  // Phase 7: vendored lottie-web serves as JS (no CDN in the chrome).
+  const vendor = await fetch(`${base}/vendor/lottie.min.js`);
+  assert.equal(vendor.status, 200);
+  assert.equal(vendor.headers.get('content-type'), 'text/javascript');
+  assert.ok((await vendor.text()).includes('lottie'), 'lottie player body');
 
   for (const bad of [
     `/api/sites/..%2f..%2fetc/file?path=${encodeURIComponent('report.md')}`,

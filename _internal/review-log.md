@@ -2,6 +2,30 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · Phase 7 builder close-out (F38 fixed in this commit)
+
+**F38 · fixed.** Profiled on fixtures/tall.html (30k px) with a permanent
+`test/perf-budget.test.mjs` (≤ 30 s per stage): screenshot went 53.8 s →
+17.9 s, viewports → ~1.7 s. The cost was `waitTileReady`'s fixed 1.2 s per
+tile (34 tiles × 1.2 s = 41 s of waiting on a static page). New `tileSettle`
+(`lib/browser.mjs`, exported): full settle only on tile 0 or when the page
+is lively (network in flight, Animation events seen, or live WAAPI/CSS
+animations right now — catches scroll-created reveals); otherwise one
+150 ms beat. Treg's catalog-band failure mode keeps the full wait
+(animations seen at load). Viewports: same adaptive settle + per-width
+90 s timeouts with partial results. Default `--budget` auto-scales with
+measured page height (tiles × 20 s + 180 s, capped at 600 s) unless the
+caller passed an explicit `--budget` (`budgetAuto` through runCapture;
+studio passes it too). Verified live: treg screenshot 99–104 s → 14.8 s,
+viewports → 3.2 s, whole run FULL green (see phase 7 row). NOT fixed for
+omniroute-live: screenshot 84 s + viewports 135 s + graphics 150 s —
+profiled live and the cost is load-bearing waits plus a saturated main
+thread (two trivial evaluates took 116 s after full wake; extractGraphics
+itself is 1.2 s), not removable without redesigning the stages. The single
+graphics take is now one evaluate (was two). Per-width timeouts bound the
+worst case. Budget auto-cap stays 600 s per the brief; omniroute's frames
+skip says exactly why.
+
 ## 2026-11-20 02:10 · phase 6 review · verdict: pass
 
 Verified: `npm test` 56/56 on my run (151 s); the Lenis fixture keeps the MIT notice (F12); signal test present. Wall

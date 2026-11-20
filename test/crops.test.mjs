@@ -345,6 +345,60 @@ test('F64: blank check keeps the logo row, drops the empty bar (saved treg PNGs)
   assert.deepEqual(pageBg(stitch), [255, 255, 255]);
 });
 
+// ---- F60: marquee crop sliver (treg logo row) ----
+
+test('F60/marquee: logo in a transform-animated track crops without the neighbour sliver (marquee.html)', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/marquee.html`, { kind: 'live' });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'de-marquee-'));
+  try {
+    const { rows, png } = await snapshotAndStitch(handle, path.join(tmp, 'marquee.png'));
+    const { components, components_minor } = extractComponents(rows, {});
+    const all = [...components, ...components_minor];
+    const logos = all.find((c) => c.count === 6);
+    assert.ok(logos, 'six marquee logos cluster');
+    assert.ok(!logos.cropSkip, 'frozen marquee logos keep their crops');
+    const { crops, skipped } = cropAligned(png, [logos]);
+    assert.deepEqual(skipped, []);
+    assert.equal(crops.length, 1);
+    const crop = crops[0].png;
+    // The rep's own colour dominates; the neighbour logo (the sliver treg
+    // showed) is confined to the 2 px bleed at most.
+    const own = logos.tokens.bg;
+    assert.ok(own === '#b4231d' || own === '#1a7a2e', `rep bg is a logo colour, got ${own}`);
+    const other = own === '#b4231d' ? '#1a7a2e' : '#b4231d';
+    const fOwn = fraction(crop, own), fOther = fraction(crop, other);
+    assert.ok(fOwn > 0.8, `crop mostly own colour, got ${fOwn}`);
+    assert.ok(fOther < 0.05, `no neighbour sliver, got ${fOther}`);
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
+test('F60: freezeAnimations pauses clocks, resumeAnimations restarts them (marquee.html)', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/marquee.html`, { kind: 'live' });
+  try {
+    const { freezeAnimations, resumeAnimations } = await import('../lib/browser.mjs');
+    const trackX = () => handle.page.evaluate(() => document.querySelector('.track').getBoundingClientRect().x);
+    await trackX();
+    const fr = await freezeAnimations(handle.page);
+    assert.ok(fr.waapi >= 1, `track WAAPI paused (${fr.waapi})`);
+    const x1 = await trackX();
+    await new Promise((r) => setTimeout(r, 400));
+    const x2 = await trackX();
+    assert.ok(Math.abs(x2 - x1) < 2, `frozen track does not move (${x1} -> ${x2})`);
+    await resumeAnimations(handle.page);
+    await new Promise((r) => setTimeout(r, 400));
+    const x3 = await trackX();
+    assert.ok(Math.abs(x3 - x2) > 50, `resumed track moves again (${x2} -> ${x3})`);
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
 // ---- F64: climb-guard unit cases (no browser) ----
 
 function synRow(over = {}) {

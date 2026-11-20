@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>marquee fixture</title>
+<style>
+  body { margin: 0; background: #ffffff; }
+  .marquee { overflow: hidden; width: 1440px; }
+  .track { display: flex; width: max-content; animation: slide 1s linear infinite; }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-600px); } }
+  .logo { width: 200px; height: 60px; flex: none; display: flex; align-items: center; justify-content: center;
+          font: 16px Arial; color: #ffffff; }
+  .l1 { background: #b4231d; }
+  .l2 { background: #1a7a2e; }
+</style>
+</head>
+<body>
+  <!-- logo row inside a transform-animated track (treg-style marquee):
+       6 alternating logos, one -600px loop = 3 logo widths per cycle -->
+  <div class="marquee"><div class="track">
+    <div class="logo l1">one</div><div class="logo l2">two</div><div class="logo l1">three</div>
+    <div class="logo l2">four</div><div class="logo l1">five</div><div class="logo l2">six</div>
+  </div></div>
+</body>
+</html>

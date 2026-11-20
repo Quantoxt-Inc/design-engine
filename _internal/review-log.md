@@ -2,6 +2,19 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 ~08:20 · F61 review · verdict: pass
+
+Root cause: asset bodies were indexed by the final response URL but looked up by the pre-redirect DOM URL (google s2
+→ gstatic; Vercel's bare-host → www 308). Now treg saves 45/45 images (was 8/45), omniroute has Switzer saved and
+45/53 images, and dusk has 40/40 including art/cat.webp. The 8 still unsaved are off-screen lazy duplicates the
+browser never fetched. That's honest. F58: cmp-48 now crops the whole 1440×1101 footer (a visual-container climb).
+Pushed b6f6eda.
+
+omniroute's doodle ribbons are its WebGL hero canvas k1, drawn from 4096×256 texture strips (k2/k3), so they were
+never image files. The F62 sample uses a labelled evidence crop.
+
+CI green since c2ae89f (the first green run since phase 4).
+
 ## 2026-11-20 ~07:40 · phase 10 review · verdict: pass; pushed (owner OK'd pushing)
 
 Verified: SKILL.md flow and triggers match 05; ensure-engine.sh has no sudo, no pipe-to-shell, and no secrets; the

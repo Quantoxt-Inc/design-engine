@@ -2,7 +2,7 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
-## 2026-11-20 05:40 · phase 9 review · verdict: pass on code, replay check incomplete (F55)
+## 2026-11-20 ~05:00 · phase 9 review · verdict: pass on code, replay check incomplete (F55)
 
 Verified: bridge/motion-design/lib/web-motion.js is byte-identical to the branch copy. Bridge imports stay inside
 the project (./motion.js, ./web-motion.js). MOTION DESIGN's uncommitted edits are untouched, nothing is merged
@@ -17,7 +17,7 @@ verified this; I didn't re-run). My replay verdicts are in reviews.md.
 - omniroute: no captured sheet. Use the new frames stage from the engine QA run.
 - Put the pages side by side at the same frame size, so the captions don't push the boxes apart (omniroute row 1).
 
-## 2026-11-20 05:15 · overseer visual QA of the studio (owner delegated scoring + visual checks to me) · verdict: needs work
+## 2026-11-20 ~04:50 · overseer visual QA of the studio (owner delegated scoring + visual checks to me) · verdict: needs work
 
 Every view was checked for treg.to at 1440, plus home, dusk design/components and omniroute motion at 390. The
 screenshots are mine (headless, because the pane was hidden). Findings are ranked; fix them in this order.

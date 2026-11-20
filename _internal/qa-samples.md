@@ -1,4 +1,4 @@
-# Sample pages: overseer visual QA (2026-11-20 05:55)
+# Sample pages: overseer visual QA (2026-11-20 ~05:05)
 
 Method: each `out/<site>/sample.html` was screenshotted at 1440 and laid next to `out/<site>/evidence/page-1440.png`
 (top ~3400 px). The composites are in `out/qa/cmp-<site>-<n>.png`: sample on the left, live on the right.

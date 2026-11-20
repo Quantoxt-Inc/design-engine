@@ -529,7 +529,11 @@ async function viewMotion(site, nav) {
     if (t.type === 'loop') return `loop · period ${t.period ?? a.duration ?? '?'}s`;
     if (t.type === 'hover' || t.type === 'focus') return `${t.type} · ${esc(t.via || 'forced')}`;
     if (t.type === 'scroll-enter') return `scroll-enter @${t.at}px · thr ${t.threshold ?? '?'}${t.confirmed === false ? ' · unconfirmed' : ''}`;
-    if (t.type === 'scroll-linked') return `scroll-linked · ${esc(t.keyframes || '')}`;
+    if (t.type === 'scroll-linked') {
+      const st = t.scrollTrigger ? ` · ST ${t.scrollTrigger.start ?? '?'}→${t.scrollTrigger.end ?? '?'}` : '';
+      const js = t.js ? ' · js map' : '';
+      return `scroll-linked${t.keyframes ? ` · ${esc(t.keyframes)}` : ''}${st}${js}`;
+    }
     if (t.type === 'click') return 'click';
     return esc(t.type || 'unknown');
   };
@@ -565,9 +569,22 @@ async function viewMotion(site, nav) {
     }
     if (e?.type === 'spring') return `<span class="mono">spring k=${e.k} d=${e.d}</span><div class="mono muted" style="font-size:10px">fitted err ${e.err ?? '?'}</div>`;
     if (e?.type === 'steps') return `<span class="mono">steps(${e.steps})</span><div class="mono muted" style="font-size:10px">err ${e.err ?? 0}</div>`;
+    if (e?.type === 'sampled') return `<span class="mono muted">sampled · replay from keys below</span>`;
     if (e?.type === 'linear' && Array.isArray(e.points)) return `<span class="mono muted">linear() · ${e.points.length} pts · err ${e.err ?? '?'}</span>`;
     if (Array.isArray(dp) && dp.length === 4) return `<svg class="easeplot" viewBox="0 0 60 40" role="img" aria-label="declared easing curve"><polyline points="${curve(dp)}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div class="mono muted" style="font-size:10px">declared-only</div>`;
     return `<span class="mono muted">${esc(e?.type || decl?.type || '?')}</span>`;
+  };
+  const scrollSpark = (map) => {
+    if (!Array.isArray(map) || map.length < 2) return '';
+    const xs = map.map(([x]) => x), vs = map.map(([, v]) => v).filter((v) => typeof v === 'number' && isFinite(v));
+    if (!vs.length) return '';
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const v0 = Math.min(...vs), v1 = Math.max(...vs);
+    const px = (x) => (x1 > x0 ? (x - x0) / (x1 - x0) * 116 + 2 : 60);
+    const py = (v) => (v1 > v0 ? 26 - (v - v0) / (v1 - v0) * 22 : 15);
+    const pts = map.filter(([, v]) => typeof v === 'number' && isFinite(v))
+      .map(([x, v]) => `${px(x).toFixed(1)},${py(v).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 120 30" role="img" aria-label="value against scrollY map" style="width:120px;height:30px;border:1px solid var(--line)"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
   };
   const kfTable = (a) => (a.tracks || []).map((t) => {
     const segs = t.segments ? t.segments.map((s) => `[${s.from}–${s.to}] ${s.easing?.type === 'cubic-bezier' ? `cubic-bezier(${s.easing.p.join(', ')})` : esc(s.easing?.type || '?')} err ${s.easing?.err ?? '?'}`).join('<br>') : '';
@@ -584,15 +601,17 @@ async function viewMotion(site, nav) {
       ${list.map((a) => `
       <div class="mrow">
         <p style="margin:0"><b class="mono">${esc(a.id)}</b> <span class="mono muted">${esc(a.source)} · ${trigLine(a)} · ${(a.targets || []).map((x) => esc(x.selector)).join(', ') || 'no target'}${a.count > 1 ? ` · ×${a.count}` : ''}${a.stagger ? ` · stagger ${a.stagger.each}s ${a.stagger.order}` : ''}</span></p>
+        ${a.source === 'gsap' ? `<div class="mono muted" style="font-size:10.5px">gsap ease ${esc(a.easing?.gsap || a.easing?.type || '?')} · dur ${a.duration ?? '?'}s · delay ${a.delay ?? 0}s${a.stagger ? ` · stagger each ${a.stagger.each}s from ${esc(a.stagger.from || '?')}` : ''}${a.trigger?.scrollTrigger ? ` · ScrollTrigger ${a.trigger.scrollTrigger.start ?? '?'}→${a.trigger.scrollTrigger.end ?? '?'}` : ''}</div>` : ''}
+        ${a.scrollMap ? `<div class="mono muted" style="font-size:10.5px">scroll map · ${a.scrollMap.length} pts · range ${(a.scrollRange || []).join('–')}${a.timing === 'beginframe' ? ' · fitted' : ''}</div>${scrollSpark(a.scrollMap)}` : ''}
         <div class="tltrack"><span class="mono muted" style="font-size:10.5px">delay ${a.delay ?? 0}s · dur ${a.duration ?? '—'}s</span>${bar(a)}</div>
         ${a.stagger ? `<div class="mono muted" style="font-size:10.5px">stagger each ${a.stagger.each}s ×${a.stagger.count ?? '?'} ${esc(a.stagger.order || '')} from ${esc(a.stagger.from || '?')}${a.stagger.verified ? ` · verified ${esc(a.stagger.verified)}` : ''}</div>` : ''}
         ${a.frames ? `<div style="margin:6px 0"><img src="${esc(`/api/sites/${site}/file?path=${encodeURIComponent(a.frames)}`)}" alt="frame sheet for ${esc(a.id)}" style="max-width:100%;border:1px solid var(--line)" loading="lazy"></div>` : ''}
-        ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : '<p class="mono muted" style="font-size:11px">no keyframe tracks (JS-sampled — see motion.json samples)</p>'}
+        ${(a.tracks || []).length ? `<table class="meta motionkf">${kfTable(a)}</table>` : (a.source === 'raf' ? `<p class="mono muted" style="font-size:11px">JS-sampled · ${a.samples?.length ?? 0} recorder samples${a.samples?.length ? ` · period ${a.trigger?.period ?? '—'}s` : ''} · run the frames stage to fit</p>` : '<p class="mono muted" style="font-size:11px">no keyframe tracks (JS-sampled — see motion.json samples)</p>')}
       </div>`).join('')}
     </div>${fig(`${site} · ${t}`, `${list.length} animation(s) with declared easing`)}</figure>`).join('')}
     ${(mo.scroll_linked || []).length ? `<figure class="plate"><div class="plate-body"><h3 style="margin-top:0">Scroll-linked</h3><table class="meta">
-      ${(mo.scroll_linked || []).map((s) => `<tr><th>${esc(s.id)}</th><td class="mono">${esc(s.prop)} · ${(s.map || []).length} pts · range ${(s.scrollRange || []).join('–')} · ${esc(s.target?.selector || '')}</td></tr>`).join('')}
-    </table></div>${fig(`${site} · scroll-linked`, 'value vs scrollY maps')}</figure>` : ''}
+      ${(mo.scroll_linked || []).map((s) => `<tr><th>${esc(s.id)}</th><td class="mono">${esc(s.prop)} · ${(s.map || []).length} pts · range ${(s.scrollRange || []).join('–')} · ${esc(s.target?.selector || '')} · ${esc(s.source || 'css')}</td><td>${scrollSpark(s.map)}</td></tr>`).join('')}
+    </table></div>${fig(`${site} · scroll-linked`, 'value vs scrollY maps, not durations')}</figure>` : ''}
     <figure class="plate"><div class="plate-body">
       <h3 style="margin-top:0">Replay <span class="mono muted" style="font-weight:400">· WAAPI on a stand-in box from motion.json tracks</span></h3>
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px">

@@ -2,6 +2,69 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 · Phase 6 builder close-out (F35/F36/F37/F12 fixed in this commit)
+
+**F35 · fixed.** `capture` honours SIGTERM/SIGINT/SIGHUP: launches use
+`handleSIGTERM/handleSIGINT/handleSIGHUP: false` (Playwright's graceful
+close hangs under begin-frame control — verified the cause); `cli.mjs`
+installs its own handlers (partial report via `control.finish`, SIGKILL
+every launched browser PID from a /proc diff + subtree sweep, exit 143,
+5 s hard deadline). Whole-run `--budget` (default 240 s): stages past it
+are `SKIPPED` and listed in report.md; prereq-gated stages get explicit
+skip records so the report lists every stage. `test/signal.test.mjs`:
+SIGTERM at 1 s into a fixture capture exits 143 within 6 s with a partial
+report.md and no headless shell left. While wiring this, fixed the
+double-failure-entry and result-deref-on-skip crashes the budget path
+exposed (`else if (X.ok)` guards in all 11 stage blocks; `runStage` no
+longer retries a dead target).
+
+**F36 · fixed.** Crash listeners in `openPage` (`page.on('crash')`,
+`Inspector.targetCrashed` → `state.crashCause`). `isTargetClosed`
+(shared in `stages.mjs`) short-circuits the run: connection check at each
+`track()` start, `page.isClosed()` fast-fail in settle/scroll/tiling, no
+retry on dead targets, every later stage recorded as `failed: target
+closed (cause)` with no data written. `test/signal.test.mjs` kills the
+browser mid-capture and asserts the short-circuit (≥3 dead stages, cause
+recorded, no measured data). NOT live-verified this phase: no renderer
+crash occurred in any of the 3 live runs (dusk full green; omniroute/treg
+hit budget caps, exit 2, no target loss), so the live recurrence of the
+phase-5 treg crash is unproven either way. One treg run this phase
+(`timeout -k 10 300`, `> /tmp/treg.txt`): tab survived; cause therefore
+still unknown — crash listeners are in place to record it next time.
+
+**F37 · fixed.** `lib/motion/frames.mjs` (1,379 lines) split into
+`frames-plan.mjs` (match + sampling plan), `frames-sample.mjs` (virtual
+grant, scroll traverse, beginFrame pass), `frames-sheets.mjs` (posing,
+region crops, ffmpeg tiling, refs.md) and `frames-value.mjs` (shared
+value utils), with `frames.mjs` keeping orchestration + fitting + merge.
+`captureSheets` re-exported so callers are untouched. No behaviour
+change: `motion-fit` integration passes unmodified post-split.
+
+**F12 · fixed.** `fixtures/smooth-scroll.html` vendors Lenis 1.1.18 with
+its MIT licence header/notice (copyright darkroom.engineering) intact
+above the minified source.
+
+Phase-6 notes for the reviewer: (1) Found and fixed live on dusk:
+`sampleTimeline` referenced out-of-scope `localNotes` when an effect
+clock never appeared (pre-split latent bug; only live data triggers it) —
+fixed + regression test in `test/frames.test.mjs`. (2) `context.addInitScript`
+is now the guaranteed document-start install path (raw-CDP addScript is a
+verified no-op under Playwright, so NONE of the instruments installed
+before — layout-shift included; gsap probe proved it). (3) Fitter
+robustness, all verified on fixtures: bezier search minimizes RMS but
+selects by max-err over starts + refined (linear round-trip contract
+holds); cycle normalization divides by span + one median step (discrete
+snap-to-snap sampling misses one endpoint — was a systematic +0.01
+pull); min-err over all cycles; virtual-grant mover floor (600 frames)
+so rAF-only pages don't starve the series; frame-counter (not CSS clock)
+time base in motion-js.html after observing backward clock jumps under
+begin-frame control. (4) `studio.mjs --out` default was the string
+`'node'` when the flag was absent (`argv[-1+1]`) — one-line fix.
+(5) Budget calibration: default 240 s completes dusk (~210 s full run)
+but not omniroute/treg (screenshot + viewports alone ≈ 200-240 s on
+25k px / canvas-heavy pages); they need explicit `--budget 600` and a
+longer timeout than this phase's 300 s cap — disclosed, not run.
+
 ## 2026-11-20 00:05 · phase 5 review · verdict: pass (with F35/F36 carried into phase 6, first)
 
 Verified: `npm test` 47/47 on my run (119 s); motion-fit fixture asserts the bezier, steps, stagger and spring k/d within

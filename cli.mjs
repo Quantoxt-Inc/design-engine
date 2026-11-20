@@ -5,9 +5,9 @@ import { runCapture } from './lib/capture.mjs';
 import { resolveBrowser, browserVersion } from './lib/browser.mjs';
 
 function parseCaptureArgs(argv) {
-  const out = { url: null, outRoot: null };
+  const out = { url: null, outRoot: null, budgetMs: 240000 };
   const rest = argv.slice(3);
-  if (!rest[0] || rest[0].startsWith('--')) return { error: 'usage: node cli.mjs capture <url> [--out dir]' };
+  if (!rest[0] || rest[0].startsWith('--')) return { error: 'usage: node cli.mjs capture <url> [--out dir] [--budget seconds]' };
   out.url = rest[0];
   for (let i = 1; i < rest.length; i++) {
     const flag = rest[i];
@@ -15,8 +15,12 @@ function parseCaptureArgs(argv) {
       const val = rest[++i];
       if (!val) return { error: '--out needs a directory' };
       out.outRoot = val;
+    } else if (flag === '--budget') {
+      const val = Number(rest[++i]);
+      if (!isFinite(val) || val <= 0) return { error: '--budget needs a positive number of seconds' };
+      out.budgetMs = Math.round(val * 1000);
     } else if (flag.startsWith('--')) {
-      return { error: `unknown flag ${flag} (capture accepts only --out in phase 0)` };
+      return { error: `unknown flag ${flag} (capture accepts only --out and --budget)` };
     } else {
       return { error: `unexpected argument ${rest[i]}` };
     }
@@ -27,8 +31,33 @@ function parseCaptureArgs(argv) {
 async function cmdCapture() {
   const parsed = parseCaptureArgs(process.argv);
   if (parsed.error) { console.error(parsed.error); process.exit(1); }
+  // F35: our own signal handlers (Playwright's are disabled at launch).
+  // Partial report first, SIGKILL every browser we launched, exit 143 —
+  // all inside a 5 s hard deadline.
+  const control = {};
+  let signaled = false;
+  const onSignal = (sig) => {
+    if (signaled) { try { process.exit(143); } catch {} return; }
+    signaled = true;
+    const killer = setTimeout(() => { try { process.exit(143); } catch {} }, 5000);
+    try { killer.unref(); } catch {}
+    (async () => {
+      try { if (control.finish) control.finish(); } catch {}
+      try {
+        const { forceKillAll } = await import('./lib/browser.mjs');
+        await forceKillAll({ timeoutMs: 4000 });
+      } catch {}
+      try { clearTimeout(killer); } catch {}
+      process.exit(143);
+    })();
+  };
+  process.on('SIGTERM', onSignal);
+  process.on('SIGINT', onSignal);
+  process.on('SIGHUP', onSignal);
   const { dir, failures, status } = await runCapture(parsed.url, {
     outRoot: parsed.outRoot,
+    budgetMs: parsed.budgetMs,
+    control,
     onEvent: (e) => {
       if (e.type === 'stage' && e.phase === 'end') {
         console.log(`- ${e.name}: ${e.ok ? 'ok' : 'FAILED'} (${e.ms} ms)${e.ok ? '' : ` — ${e.error}`}`);

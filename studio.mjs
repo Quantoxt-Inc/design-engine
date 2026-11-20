@@ -29,7 +29,7 @@ const UI = join(ROOT, 'studio');
 const argv = process.argv.slice(2);
 const pi = argv.indexOf('--port');
 const PORT = pi >= 0 ? Number(argv[pi + 1]) : 4321;
-const OUT = argv[argv.indexOf('--out') + 1] || join(ROOT, 'out');
+const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : join(ROOT, 'out');
 const MAX_BODY = 256 * 1024;
 
 const PUBLIC = {

@@ -2,6 +2,18 @@
 
 Overseer findings, newest at the top. Builder: before each phase, mark every open finding `fixed` or `disputed (reason)`.
 
+## 2026-11-20 02:10 · phase 6 review · verdict: pass
+
+Verified: `npm test` 56/56 on my run (151 s); the Lenis fixture keeps the MIT notice (F12); signal test present. Wall
+time for the phase was about 1 h 50 (phase 5 took about 16 h). Phase 4 already handled treg's Lenis live, and this
+phase covered it on a fixture.
+
+**F38 · high for phase 7 · open · live captures can't reach later stages on big pages.** treg's screenshot stage takes
+~100 s and omniroute's viewports stage ~120–138 s, so with the 240 s budget motion/canvas never run on 2 of the 3
+sites. Phase 7's canvas stage needs treg. Fix: profile screenshot + viewports (target ≤ 30 s each; likely per-tile
+settle waits or a full re-layout per width) and default `--budget` to scale with page height, or 600 s. Verify with one
+treg and one omniroute run that reach every stage.
+
 ## 2026-11-20 · Phase 6 builder close-out (F35/F36/F37/F12 fixed in this commit)
 
 **F35 · fixed.** `capture` honours SIGTERM/SIGINT/SIGHUP: launches use

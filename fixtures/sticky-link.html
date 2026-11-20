@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>sticky header link alignment (F64)</title>
+<style>
+  html, body { margin: 0; background: #ffffff; font: 16px Arial, sans-serif; }
+  header.stick { position: sticky; top: 0; background: #ffffff; border-bottom: 1px solid #e5e5e5; padding: 12px 24px; display: flex; gap: 16px; z-index: 10; }
+  header.stick a { display: inline-block; background: #b4231d; color: #ffffff; padding: 10px 20px; font-size: 14px; }
+  .spacer { height: 1900px; background: #f2f2f2; }
+  .deep { padding: 40px 24px; }
+  .deep a { display: inline-block; background: #1a7a2e; color: #ffffff; padding: 12px 24px; font-size: 16px; margin-right: 16px; }
+</style></head>
+<body>
+  <header class="stick"><a href="#">Home</a><a href="#">Docs</a><a href="#">Blog</a></header>
+  <div class="spacer"></div>
+  <div class="deep"><a href="#">Get started</a><a href="#">See pricing</a></div>
+  <div class="spacer" style="height:600px"></div>
+</body></html>

@@ -8,13 +8,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { openPage } from '../lib/browser.mjs';
 import { captureSnapshotTable } from '../lib/tokens/snapshot-table.mjs';
 import { extractComponents } from '../lib/tokens/components.mjs';
-import { snapshotAndStitch, cropAligned, isBlankPng } from '../lib/tokens/align.mjs';
+import { snapshotAndStitch, cropAligned, isBlankPng, pageBg } from '../lib/tokens/align.mjs';
 import { boxState } from '../lib/tokens/components.mjs';
 import { PNG } from 'pngjs';
 import { serve } from './helpers/server.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 const BTN = '#b4231d';
 
@@ -250,4 +253,150 @@ test('F58: isBlankPng + dropBlank drop uniform regions, keep real content', () =
   ], { dropBlank: true });
   assert.deepEqual(blank, ['empty']);
   assert.deepEqual(crops.map((c) => c.id), ['content']);
+});
+
+// ---- F64: visual-container climb must not over-apply (treg cmp-14) ----
+
+test('F64: buttons in a content-rich hero crop as buttons; clean footer columns keep the panel', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/hero-button.html`, { kind: 'live' });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'de-hero-'));
+  try {
+    const { rows, png } = await snapshotAndStitch(handle, path.join(tmp, 'hero.png'));
+    const { components, components_minor } = extractComponents(rows, {});
+    const all = [...components, ...components_minor];
+    // Two transparent ghost links in the hero: interactive, so they never
+    // climb (old code expanded them to the whole 1440x292 hero).
+    const btns = all.find((c) => c.name === 'button' && c.count === 2 && c.bbox[1] < 500);
+    assert.ok(btns, 'hero ghost-button pair clusters');
+    assert.ok(!btns.crop_box, 'interactive cluster keeps its own box');
+    // Two tag spans in the same hero: the hero holds h1/p/links besides
+    // them (foreign content) and is ~10x their height, so no climb.
+    const tags = all.find((c) => c.count === 2 && c.fingerprint.tag === 'span');
+    assert.ok(tags, 'hero tag pair clusters');
+    assert.ok(!tags.crop_box, 'text cluster in a content-rich hero keeps its own box');
+    // The clean footer (only the two link columns) still climbs to the panel.
+    const cols = all.find((c) => c.count === 2
+      && JSON.stringify(c.fingerprint.kids) === JSON.stringify(['a', 'a', 'a', 'a']));
+    assert.ok(cols, 'footer link columns cluster');
+    assert.ok(cols.crop_box, 'clean footer panel still climbs');
+    assert.ok(cols.crop_box[2] >= 1400, `container is full-bleed, w=${cols.crop_box[2]}`);
+    // Evidence: the button crop is the button (hero wash), the panel crop
+    // is the dark footer — with the 2 px bleed the fractions stay dominant.
+    const { crops } = cropAligned(png, [
+      { id: 'btn', bbox: btns.bbox },
+      { id: 'panel', bbox: cols.crop_box },
+    ]);
+    assert.equal(crops.length, 2);
+    assert.ok(fraction(crops[0].png, '#f4f1ea') > 0.5, 'button crop is mostly the hero wash');
+    assert.ok(fraction(crops[1].png, '#101014') > 0.5, 'panel crop is mostly the footer colour');
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
+test('F64: sticky header does not offset deep link crops', async () => {
+  const { server, port } = await serve(0);
+  const handle = await openPage(`http://127.0.0.1:${port}/sticky-link.html`, { kind: 'live' });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'de-sticky-'));
+  try {
+    const { rows, png } = await snapshotAndStitch(handle, path.join(tmp, 'sticky.png'));
+    const { components, components_minor } = extractComponents(rows, {});
+    const all = [...components, ...components_minor];
+    const head = all.find((c) => c.count === 3 && c.fingerprint.tag === 'a');
+    assert.ok(head, 'sticky header links cluster');
+    const deep = all.find((c) => c.count === 2 && c.fingerprint.tag === 'a');
+    assert.ok(deep, 'deep links cluster');
+    assert.ok(deep.bbox[1] > 1800, `deep links are below the fold (y=${deep.bbox[1]}), in hidden-sticky tiles`);
+    const { crops, skipped } = cropAligned(png, [head, deep]);
+    assert.deepEqual(skipped, []);
+    assert.equal(crops.length, 2);
+    assert.ok(fraction(crops[0].png, '#b4231d') > 0.5, 'header crop is mostly the link colour');
+    assert.ok(fraction(crops[1].png, '#1a7a2e') > 0.5, 'deep crop is mostly the link colour');
+  } finally {
+    await handle.close();
+    await new Promise((r) => server.close(r));
+  }
+}, { timeout: 180000 });
+
+// ---- F64: blank check tuned on the saved treg crops ----
+
+test('F64: blank check keeps the logo row, drops the empty bar (saved treg PNGs)', () => {
+  const keep = PNG.sync.read(fs.readFileSync(path.join(HERE, '..', 'fixtures', 'blank-keep.png')));
+  const drop = PNG.sync.read(fs.readFileSync(path.join(HERE, '..', 'fixtures', 'blank-drop.png')));
+  assert.equal(keep.width, 131, 'keep fixture is the saved cmp-36 crop');
+  assert.equal(drop.width, 248, 'drop fixture is the saved cmp-6 crop');
+  // Against the page background (white): the logo row varies (glyphs),
+  // the grey bar is uniform background showing through.
+  assert.ok(!isBlankPng(keep, { bg: [255, 255, 255] }), 'logo row (cmp-36) is kept');
+  assert.ok(isBlankPng(drop, { bg: [255, 255, 255] }), 'empty grey bar (cmp-6) is dropped');
+  // A uniform solid accent far from the page background is real content.
+  const red = new PNG({ width: 120, height: 32 });
+  for (let i = 0; i < red.data.length; i += 4) {
+    red.data[i] = 180; red.data[i + 1] = 35; red.data[i + 2] = 29; red.data[i + 3] = 255;
+  }
+  assert.ok(!isBlankPng(red, { bg: [255, 255, 255] }), 'solid accent button is kept');
+  // pageBg finds the dominant (background) colour of a stitch.
+  const stitch = new PNG({ width: 200, height: 100 });
+  for (let i = 0; i < stitch.data.length; i += 4) {
+    stitch.data[i] = 255; stitch.data[i + 1] = 255; stitch.data[i + 2] = 255; stitch.data[i + 3] = 255;
+  }
+  assert.deepEqual(pageBg(stitch), [255, 255, 255]);
+});
+
+// ---- F64: climb-guard unit cases (no browser) ----
+
+function synRow(over = {}) {
+  return mkRow({ bounds: [0, 0, 100, 20], ...over });
+}
+
+test('F64: climb guards — interactive, height growth, foreign content', () => {
+  const opaqueBg = (hex) => ({ 'background-color': hex });
+  const pad40 = { 'padding-top': '40px', 'padding-right': '40px', 'padding-bottom': '40px', 'padding-left': '40px' };
+
+  // Interactive pair in a small panel: old code climbs (union ratio ~7x),
+  // new code refuses (members are links).
+  const panelA = synRow({ tag: 'section', text: '', bounds: [0, 0, 600, 120], styles: { ...opaqueBg('rgb(244, 241, 234)'), ...pad40 } });
+  const link = (x) => synRow({ tag: 'a', bounds: [x, 40, 180, 30], parentRow: panelA });
+  const la1 = link(40), la2 = link(260);
+  const ra = extractComponents([panelA, la1, la2], {});
+  const ca = [...ra.components, ...ra.components_minor].find((c) => c.count === 2);
+  assert.ok(ca, 'link pair clusters');
+  assert.ok(!ca.crop_box, 'interactive pair never climbs');
+
+  // Tall container vs short divs: height grows 5x, so no climb even
+  // though the pair is non-interactive and the panel is clean.
+  const panelB = synRow({ tag: 'section', text: '', bounds: [0, 0, 600, 150], styles: { ...opaqueBg('rgb(244, 241, 234)'), ...pad40 } });
+  const col = (x) => {
+    const d = synRow({ tag: 'div', text: '', bounds: [x, 40, 112, 30], parentRow: panelB });
+    const s1 = synRow({ tag: 'span', text: '', bounds: [x, 40, 50, 30], parentRow: d });
+    const s2 = synRow({ tag: 'span', text: '', bounds: [x + 56, 40, 50, 30], parentRow: d });
+    return [d, s1, s2];
+  };
+  const [b1, ...b1kids] = col(40), [b2, ...b2kids] = col(200);
+  const rb = extractComponents([panelB, b1, b2, ...b1kids, ...b2kids], {});
+  const cb = [...rb.components, ...rb.components_minor].find((c) => c.count === 2 && c.fingerprint.tag === 'div');
+  assert.ok(cb, 'div pair clusters');
+  assert.ok(!cb.crop_box, '5x height growth refuses the climb');
+
+  // Clean panel with short columns: climbs (control).
+  const panelC = synRow({ tag: 'section', text: '', bounds: [0, 1000, 1000, 200], styles: { ...opaqueBg('rgb(16, 16, 20)'), ...pad40 } });
+  const cc = (x) => {
+    const d = synRow({ tag: 'div', text: '', bounds: [x, 1070, 112, 120], parentRow: panelC });
+    const kids = [0, 1, 2, 3].map((i) => synRow({ tag: 'a', text: `l${i}`, bounds: [x, 1070 + i * 30, 112, 28], parentRow: d }));
+    return [d, ...kids];
+  };
+  const [c1, ...c1kids] = cc(40), [c2, ...c2kids] = cc(200);
+  const rc = extractComponents([panelC, c1, c2, ...c1kids, ...c2kids], {});
+  const ccc = [...rc.components, ...rc.components_minor].find((c) => c.count === 2 && c.fingerprint.tag === 'div');
+  assert.ok(ccc && ccc.crop_box, 'clean panel still climbs');
+
+  // Same panel with a big foreign heading: the heading's area exceeds a
+  // quarter of the panel, so the climb is refused.
+  const h1 = synRow({ tag: 'h1', text: 'Foreign heading fills the panel', bounds: [40, 1004, 920, 60], parentRow: panelC });
+  const rd = extractComponents([panelC, c1, c2, ...c1kids, ...c2kids, h1], {});
+  const cd = [...rd.components, ...rd.components_minor].find((c) => c.count === 2 && c.fingerprint.tag === 'div');
+  assert.ok(cd, 'div pair still clusters with foreign content present');
+  assert.ok(!cd.crop_box, 'foreign content refuses the climb');
 });

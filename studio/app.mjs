@@ -534,13 +534,38 @@ async function viewTokens(site, which, tokens, ov, nav) {
   const comps = tokens.components || [];
   const minor = tokens.components_minor || [];
   const states = tokens.states || {};
+  // F64: variant lists name the rendered face, not just the declared
+  // stack (treg declares "Suisse Intl" but renders "Inter"; dusk declares
+  // "Geist Variable" but renders "Geist"). Lookup by declared family,
+  // preferring a webfont rendering when one group disagrees. Component
+  // fingerprints keep the quotes (e.g. `"Suisse Intl"`) while type groups
+  // strip them, so both sides are quote-normalized.
+  const dequote = (s) => String(s || '').trim().replace(/^["']|["']$/g, '');
+  const rendByDeclared = new Map();
+  for (const g of tokens.type || []) {
+    const d = dequote((g.declared && g.declared[0]) || (g.family && g.family[0]));
+    const r = g.rendered;
+    if (!d || !r || !r.family) continue;
+    const cur = rendByDeclared.get(d);
+    if (!cur || (!cur.webfont && r.webfont)) rendByDeclared.set(d, r);
+  }
+  const famLabel = (fam) => {
+    const key = dequote(fam);
+    const r = rendByDeclared.get(key);
+    if (r && r.family !== key) return `${r.family} (declared ${key})`;
+    return key;
+  };
+  // F64: the size label is the evidence size — the crop_box when the crop
+  // shows the visual container (treg cmp-48's crop is the full footer, not
+  // its 112×326 bbox slice).
+  const dimsOf = (c) => ((c.crop_box || c.bbox || []).slice(2));
   const card = (c) => `
     <figure class="plate card">
-      ${c.crop ? `<div class="cropwrap"><img loading="lazy" data-opt src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">${c.bbox ? `<span class="dimlabel">${c.bbox.slice(2).map((v) => Math.round(v)).join('×')}</span>` : ''}</div>` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
+      ${c.crop ? `<div class="cropwrap"><img loading="lazy" data-opt src="/api/sites/${esc(site)}/file?path=${encodeURIComponent(c.crop)}" alt="">${dimsOf(c).length === 2 ? `<span class="dimlabel">${dimsOf(c).map((v) => Math.round(v)).join('×')}</span>` : ''}</div>` : '<div class="plate-body"><p class="muted">no crop</p></div>'}
       <div class="plate-body">
         <p style="margin-top:0"><b>${esc(c.name)}</b> <code class="mono muted">${esc(c.id)}</code> <span class="mono muted">×${c.count}</span>${c.variants?.length > 1 ? ` <span class="badge solid">${c.variants.length} variants</span>` : ''}</p>
         ${c.states && states[c.states] ? `<p class="mono muted" style="font-size:11.5px">states: ${Object.keys(states[c.states]).filter((k) => !['tag', 'selector', 'text', 'transition'].includes(k)).join(', ')}${states[c.states].transition ? ` · ${esc(states[c.states].transition)}` : ''}</p>` : ''}
-                ${c.variants?.length > 1 ? `<p class="mono muted" style="font-size:11.5px">variants:<br>${c.variants.map((v) => `bg ${v.bg || '—'} · text ${v.text || '—'}${v.font ? ` · ${v.font[0]} ${v.font[1]}` : ''} ×${v.count}`).join('<br>')}</p>` : ''}
+                ${c.variants?.length > 1 ? `<p class="mono muted" style="font-size:11.5px">variants:<br>${c.variants.map((v) => `bg ${v.bg || '—'} · text ${v.text || '—'}${v.font ? ` · ${famLabel(v.font[0])} ${v.font[1]}` : ''} ×${v.count}`).join('<br>')}</p>` : ''}
       </div>
       ${fig(`${site} · ${c.name} ${c.id}`, `${c.count} instances${c.items ? ` · ${c.items} items` : ''}`)}
     </figure>`;
@@ -692,7 +717,7 @@ async function viewCanvas(site, nav) {
     <figure class="plate"><div class="plate-body">
       <h3 style="margin-top:0">canvas ${esc(c.id)} <span class="mono muted">· ${c.size.join('×')} px · ${esc(c.kind || '2d')} · ${frameNote}</span></h3>
       <p class="mono" style="font-size:12px">${esc(c.summary || '')}</p>
-      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" data-opt class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>${c.transparent ? '<p class="mono muted" style="font-size:11px">region behind a transparent canvas</p>' : ''}` : '<p class="mono muted">no frame sheet</p>'}
+      ${c.frames_file ? `<div class="shotwrap" style="max-height:320px;overflow:auto"><img loading="lazy" data-opt class="shot" src="${file(c.frames_file)}" alt="frame sheet for ${esc(c.id)}"></div>${c.transparent ? `<p class="mono muted" style="font-size:11px">${((c.frames | 0) > 0) ? 'canvas over page (transparent background)' : 'region behind a transparent canvas'}</p>` : ''}` : '<p class="mono muted">no frame sheet</p>'}
       <table class="meta">
         <tr><th>draw calls / frame</th><td class="mono">${isGL && hasDraws ? esc(drawsPerFrame(c)) : (Object.entries(c.byType || {}).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v}`).join(' · ') || '—')}</td></tr>
         ${(!isGL) ? `<tr><th>composite ops</th><td class="mono">${Object.entries(c.compOps || {}).map(([k, v]) => `${k} ×${v}`).join(' · ') || (c.frames ? 'source-over only' : 'no draws observed')}</td></tr>` : ``}
